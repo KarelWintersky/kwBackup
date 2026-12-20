@@ -1,3 +1,14 @@
+kwbackup (0.99.94) unstable; urgency=medium
+
+  * fix(makefile): avoid unbalanced parens in the version fallback
+
+    The shell `case ... *)` pattern contains a closing parenthesis that GNU make
+    takes as the end of $(shell ...), so VERSION expanded to garbage. Rewritten
+    with `if ... grep -Eq '^[0-9]+\.[0-9]+' ... fi`; make dist now prints the
+    right --version again.
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Sun, 20 Dec 2026 19:17:48 +0300
+
 kwbackup (0.99.93) unstable; urgency=medium
 
   * chore: validate storage.mode, add tar/rsync to control, make version fallback

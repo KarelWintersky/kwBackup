@@ -3,6 +3,15 @@
 Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 версии — [Semantic Versioning](https://semver.org/lang/ru/).
 
+## [0.99.94] — 2026-12-20
+
+### Fixed
+
+- `makefile`: `VERSION` не разбирался из-за `)` в шаблоне `case` внутри
+  `$(shell ...)`; проверка subject переписана через `if/grep`. `make dist`
+  и `make build` собираются и с релизного коммита, и с merge-коммита
+  (тогда версия берётся из `debian/changelog`).
+
 ## [0.99.93] — 2026-12-20
 
 ### Fixed

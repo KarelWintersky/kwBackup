@@ -9,9 +9,7 @@ SHELL         := /bin/bash
 PACKAGE       := kwbackup
 # Use the commit subject when it looks like a version; merge commits do not,
 # so fall back to the top entry of debian/changelog.
-VERSION       := $(shell v=$$(git log -1 --format=%s 2>/dev/null); \
-                   case "$$v" in [0-9]*.[0-9]*) printf '%s' "$$v";; \
-                   *) dpkg-parsechangelog -S Version 2>/dev/null || printf '%s' "$$v";; esac)
+VERSION       := $(shell v=$$(git log -1 --format=%s 2>/dev/null); if echo "$$v" | grep -Eq '^[0-9]+\.[0-9]+'; then printf '%s' "$$v"; else dpkg-parsechangelog -S Version 2>/dev/null || printf '%s' "$$v"; fi)
 DEB_OPTS      ?=
 
 help: ##@help Show this help
