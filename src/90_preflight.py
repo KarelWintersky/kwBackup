@@ -37,6 +37,26 @@ def preflight_problems(cfg, actions):
         if cfg.archive.compressor != "none":
             wanted.append(cfg.archive.compressor)
 
+    if "incremental" in actions:
+        inc = cfg.incremental
+        wanted += ["rclone", "tar"]
+        root = Path(inc.root or "")
+        if not root.is_dir():
+            problems.append(f"incremental root is not a directory: {inc.root}")
+        elif not os.access(root, os.R_OK | os.X_OK):
+            problems.append(f"incremental root is not readable: {inc.root}")
+        parent = Path(inc.snapshot).parent
+        if parent.exists():
+            if not os.access(parent, os.W_OK | os.X_OK):
+                problems.append(f"incremental snapshot dir is not writable: {parent}")
+        else:
+            ancestor = parent
+            while not ancestor.exists() and ancestor != ancestor.parent:
+                ancestor = ancestor.parent
+            if not os.access(ancestor, os.W_OK | os.X_OK):
+                problems.append("incremental snapshot dir cannot be created under "
+                                f"{ancestor}")
+
     if "vault" in actions:
         vault = cfg.vault
         wanted.append("tar")

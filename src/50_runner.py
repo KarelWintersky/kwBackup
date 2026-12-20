@@ -54,6 +54,30 @@ def _fmt_cmd(cmd):
     return " ".join(cmd)
 
 
+SECRET_FLAGS = ("--s3-access-key-id", "--s3-secret-access-key",
+                "--s3-session-token")
+
+
+def _mask_cmd(cmd):
+    """Command line safe for INFO output: S3 credentials become ***."""
+    out, hide = [], False
+    for arg in cmd:
+        if hide:
+            out.append("***")
+            hide = False
+            continue
+        flag, eq, _value = arg.partition("=")
+        if flag in SECRET_FLAGS:
+            if eq:
+                out.append(f"{flag}=***")
+            else:
+                out.append(arg)
+                hide = True
+            continue
+        out.append(arg)
+    return " ".join(out)
+
+
 def failure_reason(exc):
     """Short, safe reason for a notification: no command lines, no keys."""
     if isinstance(exc, CommandError):
@@ -88,7 +112,7 @@ def run(cmd, env=None, check=True, timeout=None, capture=True, banner=False,
                     (restore reads manifests and volumes).
     """
     if DRY and not force:
-        LOG.info("dry-run: %s", _fmt_cmd(cmd))
+        LOG.info("dry-run: %s", _mask_cmd(cmd))
         return SimpleNamespace(returncode=0, stdout="", stderr="")
     LOG.debug("run: %s", _fmt_cmd(cmd))
     if capture:
@@ -229,7 +253,7 @@ def run_pipeline(stages, out_path, env=None, last_writes_file=False,
     tolerate = tolerate or {}
     if DRY:
         for cmd in stages:
-            LOG.info("dry-run: %s", _fmt_cmd(cmd))
+            LOG.info("dry-run: %s", _mask_cmd(cmd))
         LOG.info("dry-run: output -> %s", out_path)
         return
     err_files, procs, out_fh, prev = [], [], None, None
@@ -239,7 +263,9 @@ def run_pipeline(stages, out_path, env=None, last_writes_file=False,
             ef = tempfile.TemporaryFile()
             err_files.append(ef)
             if last and not last_writes_file:
-                out_fh = open(out_path, "wb")
+                fd = os.open(out_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC
+                             | os.O_NOFOLLOW, 0o600)
+                out_fh = os.fdopen(fd, "wb")
                 stdout = out_fh
             elif last:
                 stdout = subprocess.DEVNULL

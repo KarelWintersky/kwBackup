@@ -118,10 +118,27 @@ def main(argv=None):
         return rc
 
     if args.list:
-        return action_list(cfg, args)
+        started = dt.datetime.now()
+        try:
+            return action_list(cfg, args)
+        except Locked as exc:
+            LOG.error("%s", exc)
+            return EXIT_LOCKED
+        except (ActionFailed, CommandError, ConfigError, OSError) as exc:
+            LOG.error("%s", exc)
+            return finish(cfg, "list", EXIT_ERROR, [], started,
+                          failure_entries(exc, "list"))
     if args.verify:
         started = dt.datetime.now()
-        rc = action_verify(cfg, args)
+        try:
+            rc = action_verify(cfg, args)
+        except Locked as exc:
+            LOG.error("%s", exc)
+            return EXIT_LOCKED
+        except (ActionFailed, CommandError, ConfigError, OSError) as exc:
+            LOG.error("%s", exc)
+            return finish(cfg, "verify", EXIT_ERROR, [], started,
+                          failure_entries(exc, "verify"))
         state = "ok" if rc == EXIT_OK else "problems found"
         failures = ([{"action": "verify", "reason": "problems found"}]
                     if rc != EXIT_OK else None)
@@ -164,27 +181,34 @@ def main(argv=None):
         "incremental": (action_incremental, "{uploaded} uploaded, {deleted} pruned, {size}"),
         "vault": (action_vault, "{layers} layer(s), {files} file(s), {deleted} deleted, {size}"),
     }
-    try:
-        for name in actions:
-            handler, template = handlers[name]
+    had_lock = False
+    all_failures = []
+    for name in actions:
+        handler, template = handlers[name]
+        try:
             stats = run_action(cfg, name, args, handler)
-            if stats.get("skipped"):
-                continue
-            fields = dict(stats)
-            fields["size"] = fmt_bytes(stats.get("bytes", 0))
-            LOG.info("%s: %s", good(name), template.format(**fields))
-            details.append(f"{name}: " + template.format(**fields))
-    except Locked as exc:
-        LOG.error("%s", exc)
-        return EXIT_LOCKED
-    except (ActionFailed, CommandError, ConfigError, OSError) as exc:
-        LOG.error("%s", exc)
-        failed = actions[len(details)] if len(details) < len(actions) else "run"
-        return finish(cfg, "backup", EXIT_ERROR, details, started,
-                      failure_entries(exc, failed))
+        except Locked as exc:
+            LOG.error("%s", exc)
+            had_lock = True
+            details.append(f"{name}: locked, skipped")
+            continue
+        except (ActionFailed, CommandError, ConfigError, OSError) as exc:
+            LOG.error("%s", exc)
+            rc = EXIT_ERROR
+            all_failures.extend(failure_entries(exc, name))
+            details.append(f"{name}: failed")
+            continue
+        if stats.get("skipped"):
+            continue
+        fields = dict(stats)
+        fields["size"] = fmt_bytes(stats.get("bytes", 0))
+        LOG.info("%s: %s", good(name), template.format(**fields))
+        details.append(f"{name}: " + template.format(**fields))
+    if had_lock and rc == EXIT_OK:
+        rc = EXIT_LOCKED
     LOG.info("%s in %.1fs, exit %d", good("done"),
              (dt.datetime.now() - started).total_seconds(), rc)
-    return finish(cfg, "backup", rc, details, started)
+    return finish(cfg, "backup", rc, details, started, all_failures or None)
 
 
 def finish(cfg, kind, code, details, started, failures=None):

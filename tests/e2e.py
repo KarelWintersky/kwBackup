@@ -1665,6 +1665,168 @@ def test_vault_verify_all_requires_base():
         env.cleanup()
 
 
+def test_busy_lock_does_not_run_before_hook():
+    env = Env()
+    try:
+        root = env.dir / "site"
+        root.mkdir()
+        (root / "a.txt").write_text("a")
+        hooks = env.dir / "hooks.log"
+        env.base_config(extra=f"""
+archive:
+  enabled: true
+  compressor: zstd
+  name: site
+  root: {root}
+  targets: ["fake:/ARCHIVE"]
+  before: ["echo before >> {hooks}; sleep 2"]
+  after: ["echo after >> {hooks}"]
+""")
+        penv = dict(os.environ)
+        penv.update(PATH=f"{env.bin}:{os.environ['PATH']}",
+                    FAKE_CLOUD=str(env.cloud),
+                    FAKE_MYSQL_OUT=str(env.dir / "mysql.out"),
+                    FAKE_RCLONE_LOG=str(env.dir / "rclone.log"))
+        first = subprocess.Popen([str(DIST), "-c", str(env.config), "-a"],
+                                 env=penv, stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL)
+        try:
+            deadline = time.time() + 10
+            while time.time() < deadline:
+                if hooks.exists() and "before" in hooks.read_text():
+                    break
+                time.sleep(0.05)
+            assert hooks.exists() and "before" in hooks.read_text(), "hook did not start"
+            res = env.run("-c", env.config, "-a", expect=4)
+            assert "already running" in res.stderr, res.stderr
+            lines = hooks.read_text().splitlines()
+            assert lines.count("before") == 1, lines
+        finally:
+            first.wait(timeout=15)
+        assert "after" in hooks.read_text().splitlines(), hooks.read_text()
+    finally:
+        env.cleanup()
+
+
+def test_dry_run_masks_s3_keys():
+    env = Env()
+    try:
+        root = env.dir / "site"
+        root.mkdir()
+        (root / "a.txt").write_text("a")
+        env.write_config(f"""
+project: mask
+log: {{level: info}}
+rclone: {{binary: {env.bin / "rclone"}}}
+upstreams:
+  fake:
+    s3-custom-options: {{s3-access-key-id: KEYID123, s3-secret-access-key: SECRET456}}
+archive:
+  enabled: true
+  root: {root}
+  targets: ["fake:/ARCHIVE"]
+""")
+        res = env.run("-c", env.config, "-a", "--dry-run")
+        assert "SECRET456" not in res.stderr and "KEYID123" not in res.stderr, res.stderr
+        assert "***" in res.stderr, res.stderr
+    finally:
+        env.cleanup()
+
+
+def test_check_reports_incremental_missing_root():
+    env = Env()
+    try:
+        env.base_config(extra=f"""
+incremental:
+  enabled: true
+  root: {env.dir / "missing"}
+  snapshot: {env.dir / "state" / "data.snar"}
+  targets: ["fake:/INCR"]
+  retention: {{keep: 2}}
+""")
+        res = env.run("-c", env.config, "--check", expect=1)
+        assert "incremental root is not a directory" in res.stderr, res.stderr
+    finally:
+        env.cleanup()
+
+
+def test_archive_compressor_validated():
+    env = Env()
+    try:
+        env.base_config(extra=f"""
+archive:
+  enabled: true
+  compressor: cat
+  root: {env.dir}
+  targets: ["fake:/A"]
+""")
+        res = env.run("-c", env.config, "--check", expect=2)
+        assert "config.archive.compressor: unsupported 'cat'" in res.stderr, res.stderr
+    finally:
+        env.cleanup()
+
+
+def test_failing_section_does_not_stop_the_next():
+    env = Env()
+    try:
+        root = env.dir / "site"
+        root.mkdir()
+        (root / "a.txt").write_text("a")
+        src = env.dir / "uploads"
+        src.mkdir()
+        (src / "x.txt").write_text("x")
+        (env.dir / "good.conf").write_text("", encoding="utf-8")
+        (env.dir / "broken.conf").write_text("", encoding="utf-8")
+        env.write_config(f"""
+project: multi
+log: {{level: warning}}
+runtime: {{temp_dir: {env.tmp}}}
+rclone: {{binary: {env.bin / "rclone"}}}
+upstreams:
+  good: {{config: {env.dir / "good.conf"}}}
+  bad: {{config: {env.dir / "broken.conf"}}}
+database:
+  enabled: true
+  targets: ["bad:/DB"]
+  databases: [db1]
+  retention: {{daily: {{keep: 1}}}}
+storage:
+  enabled: true
+  mode: copy
+  targets: ["good:/S"]
+  sources: [{src}]
+""")
+        res = env.run("-c", env.config, "-d", "-s", expect=1)
+        assert "database backup failed" in res.stderr or "upstream bad" in res.stderr, res.stderr
+        tree = env.cloud_tree()
+        assert any(path.startswith("S/") for path in tree), tree
+    finally:
+        env.cleanup()
+
+
+def test_list_handles_transport_error():
+    env = Env()
+    try:
+        src = env.dir / "uploads"
+        src.mkdir()
+        (src / "x.txt").write_text("x")
+        (env.dir / "broken.conf").write_text("", encoding="utf-8")
+        env.write_config(f"""
+project: lst
+rclone: {{binary: {env.bin / "rclone"}}}
+upstreams:
+  bad: {{config: {env.dir / "broken.conf"}}}
+storage:
+  enabled: true
+  targets: ["bad:/S"]
+  sources: [{src}]
+""")
+        res = env.run("-c", env.config, "--list", expect=1)
+        assert "Traceback" not in res.stderr and "ERROR" in res.stderr, res.stderr
+    finally:
+        env.cleanup()
+
+
 def test_unknown_key_is_a_warning():
     """A leftover key must not stop a backup; it is reported and ignored."""
     env = Env()
@@ -3150,6 +3312,12 @@ TESTS = [test_database_retention, test_database_disabled, test_storage_sync, tes
          test_storage_verify_and_list_recursive,
          test_vault_new_target_starts_base,
          test_vault_verify_all_requires_base,
+         test_busy_lock_does_not_run_before_hook,
+         test_dry_run_masks_s3_keys,
+         test_check_reports_incremental_missing_root,
+         test_archive_compressor_validated,
+         test_failing_section_does_not_stop_the_next,
+         test_list_handles_transport_error,
          test_s3_custom_options]
 
 

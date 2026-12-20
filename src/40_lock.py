@@ -19,9 +19,20 @@ def lock_dir():
     raise Locked("no safe writable directory for lock files")
 
 
+_HELD_LOCKS = set()
+
+
 @contextlib.contextmanager
 def task_lock(name, config_path):
-    """flock-based lock: the kernel releases it if the process dies."""
+    """flock-based lock: the kernel releases it if the process dies.
+
+    Re-entrant within one process: run_action holds the task locks before the
+    hooks, and the action handler entering task_lock for the same name again
+    becomes a no-op.
+    """
+    if name in _HELD_LOCKS:
+        yield lock_dir() / f"{name}.lock"
+        return
     path = lock_dir() / f"{name}.lock"
     try:
         fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
@@ -35,6 +46,7 @@ def task_lock(name, config_path):
         holder = fh.read().strip()
         fh.close()
         raise Locked(f"{name}: already running" + (f" ({holder})" if holder else "")) from None
+    _HELD_LOCKS.add(name)
     try:
         fh.seek(0)
         fh.truncate()
@@ -43,6 +55,7 @@ def task_lock(name, config_path):
         fh.flush()
         yield path
     finally:
+        _HELD_LOCKS.discard(name)
         try:
             fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
         finally:

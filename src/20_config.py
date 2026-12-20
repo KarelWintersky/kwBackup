@@ -954,11 +954,16 @@ def load_config(path, env=None, defaults=None, strict=False):
     if ar_mode not in (None, "keep", "max_age"):
         errors.append("config.archive.retention_mode: expected keep or max_age")
         ar_mode = None
+    ar_compressor = (_as_str(ar.get("compressor"), "config.archive.compressor",
+                             errors, _default("archive", "compressor")) or "zstd").lower()
+    if ar_compressor not in COMPRESSORS:
+        errors.append(f"config.archive.compressor: unsupported {ar_compressor!r} "
+                      f"(allowed: {', '.join(COMPRESSORS)})")
+        ar_compressor = "zstd"
     cfg.archive = ArchiveCfg(
         enabled=ar_enabled,
         mode=archive_mode,
-        compressor=(_as_str(ar.get("compressor"), "config.archive.compressor", errors,
-                            _default("archive", "compressor")) or "zstd").lower(),
+        compressor=ar_compressor,
         compressor_args=_as_list(ar.get("compressor_args"), "config.archive.compressor_args", errors),
         name=_as_str(ar.get("name"), "config.archive.name", errors) or cfg.project,
         root=_as_str(ar.get("root"), "config.archive.root", errors) or "",

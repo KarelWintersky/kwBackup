@@ -1,3 +1,28 @@
+kwbackup (0.99.97) unstable; urgency=medium
+
+  * fix(ops): lock before hooks, keep going after a failed section, mask dry-run keys
+
+    Batch 7 of the audit:
+
+    * task_lock is reentrant within a process and run_action acquires the task
+      locks (per-db for database, .<action> otherwise) before before-hooks,
+      holding them through after-hooks; a busy lock now skips hooks entirely.
+      Vault and the incremental state probe are covered by the same lock.
+    * The main action loop catches failures per section instead of aborting the
+      rest of the run; it collects failure entries and returns 1 (or 4 when only
+      locks were hit). --list and --verify wrap transport errors like restore,
+      so a broken rclone gives a clean error and notification.
+    * INFO dry-run commands are masked via _mask_cmd (S3 key flags become ***);
+      ERROR and debug output stay unchanged as decided.
+    * Preflight validates incremental (root, snapshot dir, tar/rclone) and the
+      archive compressor enum; unknown values are config errors.
+    * Streamed temp outputs are opened 0600 (inside the private temp dir).
+
+    tests: 6 new e2e cases (busy-lock hooks, dry-run masking, preflight checks,
+    failing section keeps going, list transport error), 112/112 e2e.
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Sun, 20 Dec 2026 19:57:38 +0300
+
 kwbackup (0.99.96) unstable; urgency=medium
 
   * fix(verify): recursive listing, per-target emptiness, empty archives, vault base

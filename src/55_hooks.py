@@ -65,24 +65,37 @@ def run_hooks(section, cfg, action, phase, status):
             LOG.warning("%s", exc)
 
 
-def run_action(cfg, action, args, handler):
-    """Run one task with its hooks.
+def _action_lock_names(cfg, action):
+    section = getattr(cfg, action)
+    if action == "database":
+        names = [f"{cfg.project}.db.{dbname}" for dbname in section.databases]
+        return sorted(names) if names else [f"{cfg.project}.db"]
+    return [f"{cfg.project}.{action}"]
 
-    A before failure aborts the task; after runs always and its failures stay
-    warnings. When the lock is busy nothing was done, so after is skipped.
+
+def run_action(cfg, action, args, handler):
+    """Run one task with its hooks and its lock.
+
+    The task lock is taken before any hook (so a busy lock never runs a
+    before hook) and held through the after hook. A before failure aborts the
+    task; after runs always and its failures stay warnings. When the lock is
+    busy nothing is done and after is not called.
     """
     section = getattr(cfg, action)
     if DRY or (not section.enabled and not args.force):
         return handler(cfg, args)
-    status, skip_after = "failed", False
-    try:
-        run_hooks(section, cfg, action, "before", "starting")
-        stats = handler(cfg, args)
-        status = "ok"
-        return stats
-    except Locked:
-        skip_after = True
-        raise
-    finally:
-        if not skip_after:
-            run_hooks(section, cfg, action, "after", status)
+    with contextlib.ExitStack() as stack:
+        for name in _action_lock_names(cfg, action):
+            stack.enter_context(task_lock(name, cfg.path))
+        status, skip_after = "failed", False
+        try:
+            run_hooks(section, cfg, action, "before", "starting")
+            stats = handler(cfg, args)
+            status = "ok"
+            return stats
+        except Locked:
+            skip_after = True
+            raise
+        finally:
+            if not skip_after:
+                run_hooks(section, cfg, action, "after", status)

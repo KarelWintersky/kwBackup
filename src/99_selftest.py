@@ -408,6 +408,12 @@ notify:
           and posted.get("url", "").endswith("/sendMessage")
           and "token-123" in posted.get("url", ""), posted)
 
+    masked = _mask_cmd(["rclone", "--s3-access-key-id=KEY", "--s3-secret-access-key",
+                        "SECRET", "copyto", "a", "b"])
+    check("mask s3 flags",
+          "KEY" not in masked and "SECRET" not in masked and "***" in masked,
+          masked)
+
     # incremental: chain month and sqlite readonly dump
     check("chain month crossing",
           chain_month(dt.date(2026, 12, 10), 25) == "2026-11"
