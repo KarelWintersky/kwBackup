@@ -3,6 +3,20 @@
 Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 версии — [Semantic Versioning](https://semver.org/lang/ru/).
 
+## [0.99.87] — 2026-12-20
+
+### Changed
+
+- README: раздел «Что не входит» — пользователи и гранты MySQL/MariaDB и
+  глобальные объекты PostgreSQL (роли, tablespaces) в дамп не входят, их
+  бэкапят отдельно (`SHOW CREATE USER`, `pg_dumpall --globals-only`);
+  подключение — `~/.my.cnf`, `~/.pgpass` или `password_env`. Там же —
+  что клиентского шифрования и подписей нет (и почему подпись рядом
+  с архивом ничего не гарантирует) и что именно проверяет `--verify`.
+- `debian/control`: описание пакета обновлено под пять задач
+  (`incremental`, `vault`), `--check`/`--list`/`--verify`/`--restore`,
+  блокировки и уведомления.
+
 ## [0.99.86] — 2026-12-20
 
 ### Changed

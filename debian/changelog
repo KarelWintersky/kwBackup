@@ -1,3 +1,24 @@
+kwbackup (0.99.87) unstable; urgency=medium
+
+  * docs: describe what kwBackup does not cover; refresh package description
+
+    README gains a "Что не входит" section: database users and grants
+    (MySQL/MariaDB) and PostgreSQL globals (roles, tablespaces) are not part of
+    a dump and must be backed up separately (SHOW CREATE USER, mysql.* tables,
+    pg_dumpall --globals-only), while connections keep using ~/.my.cnf,
+    ~/.pgpass or password_env. It also states plainly that there is no
+    client-side encryption or signing - and that a detached signature stored
+    next to the archive in the same bucket gives no guarantee - and spells out
+    what --verify actually checks for vault and rar copies.
+
+    debian/control no longer claims "three scenarios": the description now
+    mentions the five tasks, --check/--list/--verify/--restore, flock locking
+    and notifications.
+
+    docs and packaging metadata only, no code changes.
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Sun, 20 Dec 2026 16:19:39 +0300
+
 kwbackup (0.99.86) unstable; urgency=medium
 
   * docs(cron): explain how ENV variables reach cron jobs

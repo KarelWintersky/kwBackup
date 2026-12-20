@@ -13,13 +13,20 @@ Depends: python3 (>= 3.10), ${misc:Depends}
 Recommends: rclone
 Suggests: default-mysql-client | mariadb-client, postgresql-client, zstd | gzip, pigz, rar
 Description: backup tool for databases, file storage and archives
- kwBackup dumps databases, syncs directories and packs file archives, then
- uploads the result to any rclone remote (S3, WebDAV, SFTP, ...).
+ kwBackup is a single-file Python 3 backup tool driven by a YAML scenario.
+ It uploads dumps, directory trees, tar archives and versioned TAR layers
+ to any rclone remote (S3, WebDAV, SFTP, ...).
  .
- Three scenarios: mysqldump/mariadb-dump/pg_dump/sqlite3 piped through
- zstd/gzip/rar, rclone sync or copy of local directories, and tar archives
- with include/exclude patterns.
+ Five tasks: mysqldump/mariadb-dump/pg_dump/sqlite3 piped through
+ zstd/gzip/rar; rclone sync or copy of local directories; tar archives with
+ include/exclude patterns; monthly full GNU tar chains with daily
+ increments; and a versioned vault (immutable TAR volumes plus JSON
+ manifests, a daily journal and restore to any date).
  .
- Retention is counted per class (daily, weekly, monthly), either as a number
- of copies to keep or as an age window. The command line can list and verify
- what is really stored, and restore a database, an archive or a storage tree.
+ Retention is counted per class (daily, weekly, monthly) either as a number
+ of copies to keep or as an age window; only the task's own files are
+ pruned. The command line can check the config and environment (--check),
+ list what is really stored (--list), verify copies (--verify), and restore
+ into a directory (--restore), never into a live database. Locking uses
+ flock, results go to file/syslog and optional mail, webhook or Telegram
+ notifications.
