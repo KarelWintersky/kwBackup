@@ -3,6 +3,16 @@
 Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 версии — [Semantic Versioning](https://semver.org/lang/ru/).
 
+## [0.99.86] — 2026-12-20
+
+### Changed
+
+- `docs/usage.md`, «Расписание → cron»: подробно про ENV-переменные в
+  cron-заданиях — явно в строке (`set -a; . /etc/default/kwbackup; set +a`),
+  объявлением `КЛЮЧ=значение` в самом crontab (с оговорками про права
+  `0600`, спецсимволы и особенность `%`), плюс проверка через `sh -c`.
+  Короткая версия — в README и комментариях `examples/cron/kwbackup`.
+
 ## [0.99.85] — 2026-12-20
 
 ### Fixed

@@ -1,3 +1,24 @@
+kwbackup (0.99.86) unstable; urgency=medium
+
+  * docs(cron): explain how ENV variables reach cron jobs
+
+    Cron inherits neither /etc/default/kwbackup nor the shell profile, so the
+    usage docs now spell out both ways to pass secrets and ${ENV} variables:
+
+    * inline in the job line: set -a; . /etc/default/kwbackup; set +a; kwbackup...
+      (set -a is mandatory, the file is plain KEY=value and read by /bin/sh);
+    * as KEY=value lines at the top of the crontab, with the caveats: the file
+      must be 0600 (0644 exposes keys), no shell expansion, quotes and % are
+      implementation-dependent, and % in the command line means newline.
+
+    A sh -c check line and the troubleshooting list for
+    "environment variable X is not set" are added too. README and the comments
+    in examples/cron/kwbackup get the short version.
+
+    docs only, no code changes.
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Sun, 20 Dec 2026 15:36:31 +0300
+
 kwbackup (0.99.85) unstable; urgency=medium
 
   * docs: rclone.conf can hold the S3 keys (one remote per bucket)
