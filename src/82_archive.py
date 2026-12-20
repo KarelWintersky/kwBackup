@@ -126,7 +126,7 @@ def action_archive(cfg, args):
             if cfg.debug or getattr(args, "debug", False):
                 total = source_bytes(ar.root, ar.include, ar.exclude)
             run_pipeline(stages, str(out_path), last_writes_file=writes_file,
-                         progress="packing", total=total)
+                         progress="packing", total=total, tolerate={0: (1,)})
 
             if not DRY:
                 size = out_path.stat().st_size

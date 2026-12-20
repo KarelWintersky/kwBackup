@@ -184,7 +184,7 @@ def _wait_with_progress(procs, out_path, verb, total, progress_files=None,
 
 def run_pipeline(stages, out_path, env=None, last_writes_file=False,
                  progress=None, total=None, progress_files=None,
-                 show_files=False):
+                 show_files=False, tolerate=None):
     """Run a chain of commands connected by pipes; the last one writes out_path.
 
     last_writes_file=True is for tools that create the archive themselves
@@ -193,7 +193,11 @@ def run_pipeline(stages, out_path, env=None, last_writes_file=False,
     progress="packing" draws a live line on the terminal (only under
     --verbose/debug and only with a tty); total is the uncompressed source
     size and enables the percentage in debug mode.
+
+    tolerate maps stage index to exit codes that are accepted with a warning
+    (GNU tar returns 1 when a file changed while it was being read).
     """
+    tolerate = tolerate or {}
     if DRY:
         for cmd in stages:
             LOG.info("dry-run: %s", _fmt_cmd(cmd))
@@ -226,15 +230,25 @@ def run_pipeline(stages, out_path, env=None, last_writes_file=False,
                                         progress_files, show_files)
         else:
             codes = [p.wait() for p in procs]
+        errors = []
+        for ef in err_files:
+            ef.seek(0)
+            errors.append(ef.read().decode("utf-8", "replace"))
     finally:
         if out_fh:
             out_fh.close()
         for ef in err_files:
             ef.close()
-    for i, (code, cmd) in enumerate(zip(codes, stages)):
-        if code != 0:
-            err_files_off = None
-            raise CommandError(_fmt_cmd(cmd), code, "")
+    for i, (code, cmd, stderr) in enumerate(zip(codes, stages, errors)):
+        if code == 0:
+            continue
+        if code in (tolerate.get(i) or ()):
+            tail = "; ".join(line.strip() for line in stderr.splitlines()
+                             if line.strip())[:500]
+            LOG.warning("%s exited with %d%s", Path(cmd[0]).name, code,
+                        f": {tail}" if tail else "")
+            continue
+        raise CommandError(_fmt_cmd(cmd), code, stderr)
     return
 
 

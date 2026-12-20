@@ -227,7 +227,8 @@ def _vault_tar(volume, root, paths, sizes, show_files):
         cmd = ["tar", "-C", str(root), "-cf", "-", "-T", "/dev/null"]
     try:
         run_pipeline([cmd], str(volume), progress="packing",
-                     progress_files=sizes, show_files=show_files)
+                     progress_files=sizes, show_files=show_files,
+                     tolerate={0: (1,)})
     finally:
         if list_file is not None:
             list_file.unlink(missing_ok=True)
@@ -276,17 +277,37 @@ def vault_build_layer(cfg, changes, deleted, source_date, base=False,
     volumes, upload = [], []
     try:
         for number, paths in enumerate(groups, 1):
+            paths = list(paths)
             tar_name = f"{stamp}-part-{number:03d}.tar"
             manifest_name = f"{stamp}-part-{number:03d}.manifest.json"
             volume = workdir / tar_name
-            sizes = [(path, changes[path].st_size) for path in paths]
-            LOG.info("vault: packing volume %d/%d (%s, %d file(s))",
-                     number, len(groups),
-                     fmt_bytes(sum(size for _, size in sizes)), len(paths))
-            _vault_tar(volume, vault.root, paths, sizes, show_files)
+            for attempt in (1, 2):
+                sizes = [(path, changes[path].st_size) for path in paths]
+                LOG.info("vault: packing volume %d/%d (%s, %d file(s))",
+                         number, len(groups),
+                         fmt_bytes(sum(size for _, size in sizes)), len(paths))
+                try:
+                    _vault_tar(volume, vault.root, paths, sizes, show_files)
+                    break
+                except CommandError as exc:
+                    vanished = ("No such file" in (exc.stderr or "")
+                                or "Cannot stat" in (exc.stderr or ""))
+                    if attempt == 1 and exc.returncode == 2 and vanished:
+                        remaining = [path for path in paths
+                                     if os.path.lexists(Path(vault.root) / path)]
+                        if len(remaining) < len(paths):
+                            LOG.warning("vault: %d file(s) vanished while packing, "
+                                        "retrying the volume",
+                                        len(paths) - len(remaining))
+                            paths = remaining
+                            continue
+                    raise
             locations = _vault_volume_index(volume)
             files = []
             for path in paths:
+                if path not in locations:
+                    LOG.warning("vault: %s was not packed (vanished?)", path)
+                    continue
                 offset, size = locations[path]
                 entry = {
                     "status": "MODIFIED" if path in modified else "ADDED",
@@ -406,7 +427,8 @@ class RsyncStore(VaultStore):
             + [self.remote + "/"])
 
     def list(self):
-        res = run(["rsync", "--list-only"] + self.options + [self.remote + "/"],
+        res = run(["rsync", "--no-human-readable", "--list-only"]
+                  + self.options + [self.remote + "/"],
                   check=False, capture=True, force=True)
         if res.returncode not in (0, 23, 24):
             raise CommandError(f"rsync --list-only {self.remote}",
@@ -415,10 +437,17 @@ class RsyncStore(VaultStore):
         for line in res.stdout.splitlines():
             parts = line.split(None, 4)
             if len(parts) == 5 and parts[0].startswith("-"):
+                raw = parts[1]
                 try:
-                    out[parts[4]] = int(parts[1])
+                    size = int(raw)
                 except ValueError:
-                    continue
+                    # older rsync or a locale may still print thousands
+                    # separators (1,234 / 1.234); strip them safely
+                    cleaned = re.sub(r"[,\s.]", "", raw)
+                    if not cleaned.isdigit():
+                        continue
+                    size = int(cleaned)
+                out[parts[4]] = size
         return out
 
     def get(self, name, local, quiet=False):

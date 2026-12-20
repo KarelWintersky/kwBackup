@@ -33,6 +33,16 @@ def action_incremental(cfg, args):
 
     cfg.temp_dir.mkdir(parents=True, exist_ok=True)
     snapshot = _snapshot_path(inc)
+    # GNU tar updates the snapshot while packing; uploading happens later.
+    # Work on a copy and replace the real snapshot only after every target
+    # succeeded, otherwise a failed upload would silently lose changes.
+    work_snapshot = snapshot.with_name(snapshot.name + f".run-{os.getpid()}")
+    if DRY:
+        pass
+    elif snapshot.exists():
+        shutil.copy2(snapshot, work_snapshot)
+    else:
+        work_snapshot.unlink(missing_ok=True)
     now = dt.datetime.now()
     stamp = now.strftime(TS_FORMAT)
 
@@ -62,14 +72,15 @@ def action_incremental(cfg, args):
         with task_lock(f"{cfg.project}.incremental", cfg.path):
             LOG.info("incremental: %s dump of %s -> %s", kind, root, out_name)
             base = tar_args(root, inc.include, inc.exclude)
-            extra = ["-g", str(snapshot)]
+            extra = ["-g", str(work_snapshot)]
             if is_full:
                 extra.append("--level=0")
             cmd = [base[0]] + extra + base[1:]
             total = None
             if cfg.debug or getattr(args, "debug", False):
                 total = source_bytes(root, inc.include, inc.exclude)
-            run_pipeline([cmd], str(out_path), progress="packing", total=total)
+            run_pipeline([cmd], str(out_path), progress="packing", total=total,
+                         tolerate={0: (1,)})
 
             if not DRY:
                 size = out_path.stat().st_size
@@ -100,10 +111,14 @@ def action_incremental(cfg, args):
                     failures.append(f"{upstream}: {reason}")
                     details.append({"action": "incremental", "entity": upstream,
                                     "reason": reason})
+
+        if failures:
+            raise ActionFailed("incremental backup failed: " + "; ".join(failures),
+                               details)
+        if not DRY:
+            os.replace(work_snapshot, snapshot)
+        return stats
     finally:
         if not cfg.keep_temp and out_path.exists():
             out_path.unlink()
-    if failures:
-        raise ActionFailed("incremental backup failed: " + "; ".join(failures),
-                           details)
-    return stats
+        work_snapshot.unlink(missing_ok=True)

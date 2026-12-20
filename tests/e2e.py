@@ -31,10 +31,11 @@ from pathlib import Path
 root = Path(os.environ["FAKE_RSYNC_ROOT"])
 args = sys.argv[1:]
 list_only = "--list-only" in args
+human = "--no-human-readable" not in args
 clean, i = [], 0
 while i < len(args):
     a = args[i]
-    if a in ("-a", "--list-only", "--protect-args"):
+    if a in ("-a", "--list-only", "--protect-args", "--no-human-readable"):
         i += 1
         continue
     if a == "-e":
@@ -57,7 +58,8 @@ if list_only:
     if remote.is_dir():
         for path in sorted(remote.rglob("*")):
             if path.is_file():
-                print(f"-rw-r--r-- {path.stat().st_size} 2026/01/01 00:00:00 "
+                size = f"{path.stat().st_size:,}" if human else str(path.stat().st_size)
+                print(f"-rw-r--r-- {size} 2026/01/01 00:00:00 "
                       f"{path.relative_to(remote)}")
     sys.exit(0)
 if len(args) >= 2 and ":" in args[-1]:
@@ -1659,6 +1661,60 @@ def test_incremental_missing_snapshot_forces_full():
         env.cleanup()
 
 
+def test_incremental_upload_failure_keeps_snapshot():
+    """A failed upload must leave the snapshot untouched: no lost changes."""
+    env = Env()
+    try:
+        root = env.dir / "data"
+        root.mkdir()
+        (root / "a.txt").write_text("v1")
+        snap = env.dir / "state" / "data.snar"
+        (env.dir / "good.conf").write_text("", encoding="utf-8")
+        (env.dir / "broken.conf").write_text("", encoding="utf-8")
+
+        def write_config(target):
+            return env.write_config(f"""
+project: inc
+log: {{level: warning}}
+runtime: {{temp_dir: {env.tmp}}}
+rclone: {{binary: {env.bin / "rclone"}}}
+upstreams:
+  good: {{config: {env.dir / "good.conf"}}}
+  bad: {{config: {env.dir / "broken.conf"}}}
+incremental:
+  enabled: true
+  name: data
+  root: {root}
+  initial_day: 1
+  snapshot: {snap}
+  targets: ["{target}"]
+  retention: {{keep: 3}}
+""")
+
+        write_config("good:/INCR")
+        env.run("-c", env.config, "-i")
+        before = snap.read_bytes()
+
+        write_config("bad:/INCR")
+        (root / "a.txt").write_text("v2")
+        time.sleep(1.1)
+        res = env.run("-c", env.config, "-i", expect=1)
+        assert "incremental backup failed" in res.stderr, res.stderr
+        assert snap.read_bytes() == before, "snapshot must not advance on failed upload"
+
+        write_config("good:/INCR")
+        time.sleep(1.1)
+        (root / "b.txt").write_text("b")
+        env.run("-c", env.config, "-i")
+
+        out = env.dir / "restored"
+        env.run("-c", env.config, "--restore", "-i", "--to", out)
+        assert (out / "a.txt").read_text() == "v2", (out / "a.txt").read_text()
+        assert (out / "b.txt").read_text() == "b", list(out.rglob("*"))
+    finally:
+        env.cleanup()
+
+
 def test_incremental_restore_chain():
     env = Env()
     try:
@@ -1868,6 +1924,7 @@ def test_vault_rsync_transport():
         root = env.dir / "vroot"
         root.mkdir()
         (root / "a.txt").write_text("a", encoding="utf-8")
+        (root / "big.bin").write_bytes(b"x" * 2048)
         rsync_root = env.dir / "rsync"
         config = env.write_config(f"""
 project: vrs
@@ -1906,7 +1963,7 @@ vault:
         env.run("-c", config, "--restore", "--vault", "--from", "nas",
                 "--to", out, extra_env=extra)
         assert (out / "a.txt").exists() and (out / "b.txt").exists()
-        assert (out / "c.txt").exists(), list(out.iterdir())
+        assert (out / "big.bin").exists() and (out / "c.txt").exists(), list(out.iterdir())
     finally:
         env.cleanup()
 
@@ -2690,6 +2747,7 @@ TESTS = [test_database_retention, test_database_disabled, test_storage_sync, tes
          test_incremental_missing_snapshot_forces_full,
          test_incremental_restore_with_two_fulls,
          test_incremental_restore_chain,
+         test_incremental_upload_failure_keeps_snapshot,
          test_incremental_restore_applies_deletion,
          test_incremental_list_and_verify,
          test_incremental_at,

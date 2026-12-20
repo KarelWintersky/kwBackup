@@ -1,3 +1,29 @@
+kwbackup (0.99.91) unstable; urgency=medium
+
+  * fix: incremental snapshot rollback, tar exit 1, rsync sizes in vault
+
+    Batch 2 of the review fixes:
+
+    * incremental wrote GNU tar's snapshot in place before uploading, so a failed
+      upload silently lost changes. It now packs against a working copy and
+      replaces the real snapshot only after all targets succeeded; any failure
+      removes the working copy. e2e simulates a broken target and checks that the
+      snapshot is unchanged and the next increment still contains the changes.
+    * run_pipeline captured stderr into temp files and threw it away; it now reads
+      them and passes the text to CommandError. GNU tar exits 1 when a file
+      changes while being read: archive, incremental and vault accept that code
+      with a warning (tolerate={0: (1,)}). Vault retries a volume when a file
+      vanished between scan and packing.
+    * RsyncStore.list parsed `int(parts[1])` from rsync --list-only output, where
+      rsync prints thousands separators (252.945), so files over 999 bytes
+      vanished from vault manifests. It now passes --no-human-readable and keeps
+      a separator-safe parser fallback; the e2e stub mirrors rsync's formatting
+      and adds a 2 KiB file.
+
+    tests: 73 checks, 92/92 e2e.
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Sun, 20 Dec 2026 19:08:31 +0300
+
 kwbackup (0.99.90) unstable; urgency=medium
 
   * fix: yaml escape collision, prefix ownership, incremental restore

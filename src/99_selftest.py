@@ -407,6 +407,21 @@ notify:
           and posted.get("url", "").endswith("/sendMessage")
           and "token-123" in posted.get("url", ""), posted)
 
+    # runner: stderr of a failed stage is kept, tolerated exit codes warn
+    with tempfile.TemporaryDirectory() as tmp:
+        target = Path(tmp) / "out.bin"
+        try:
+            run_pipeline([["sh", "-c", "echo boom >&2; exit 2"]], str(target))
+            check("pipeline stderr", False, "should have failed")
+        except CommandError as exc:
+            check("pipeline stderr",
+                  exc.returncode == 2 and "boom" in exc.stderr,
+                  f"{exc.returncode} {exc.stderr!r}")
+        run_pipeline([["sh", "-c", "echo warn >&2; printf data; exit 1"]],
+                     str(target), tolerate={0: (1,)})
+        check("pipeline tolerate exit 1", target.read_bytes() == b"data",
+              target.read_bytes())
+
     if failures:
         for f in failures:
             print(f"FAIL {f}")
