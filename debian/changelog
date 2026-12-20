@@ -1,3 +1,22 @@
+kwbackup (0.99.98) unstable; urgency=medium
+
+  * chore: packaging and docs follow the audit
+
+    Batch 8 of the audit:
+
+    * debian/control: zstd joins Build-Depends because the e2e suite runs it.
+    * examples/cron, examples/systemd and the usage docs call /usr/bin/kwbackup
+      (where the package installs it) instead of /usr/local/bin.
+    * README/usage: the first-run dry-run passes --database (without an action
+      it only prints the action list); restore documents that incremental must
+      run alone into an empty directory; storage/sqlite behaviour updates.
+    * makefile: the version fallback reads debian/changelog with awk when
+      dpkg-parsechangelog is unavailable (ZIP checkouts).
+
+    tests: 112/112 e2e, selftest ok.
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Sun, 20 Dec 2026 20:00:07 +0300
+
 kwbackup (0.99.97) unstable; urgency=medium
 
   * fix(ops): lock before hooks, keep going after a failed section, mask dry-run keys

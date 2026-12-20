@@ -9,7 +9,7 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 EnvironmentFile=-/etc/default/kwbackup
-ExecStart=/usr/local/bin/kwbackup -c /etc/kwbackup/shop.yaml --verify
+ExecStart=/usr/bin/kwbackup -c /etc/kwbackup/shop.yaml --verify
 Nice=10
 IOSchedulingClass=best-effort
 IOSchedulingPriority=7

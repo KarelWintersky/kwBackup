@@ -39,8 +39,8 @@ sudoedit /etc/default/kwbackup
 sudo -s
 set -a; . /etc/default/kwbackup; set +a
 kwbackup --config /etc/kwbackup/shop.yaml --check
-kwbackup --config /etc/kwbackup/shop.yaml --dry-run
-kwbackup --config /etc/kwbackup/shop.yaml
+kwbackup --config /etc/kwbackup/shop.yaml --database --dry-run
+kwbackup --config /etc/kwbackup/shop.yaml --database
 kwbackup --config /etc/kwbackup/shop.yaml --list
 kwbackup --config /etc/kwbackup/shop.yaml --verify
 ```
@@ -391,7 +391,7 @@ Cron не читает ни `/etc/default/kwbackup`, ни профиль обо�
 **Явно в строке задания (рекомендуется):**
 
 ```cron
-30 3 * * * root set -a; . /etc/default/kwbackup; set +a; /usr/local/bin/kwbackup -c /etc/kwbackup/shop.yaml --database
+30 3 * * * root set -a; . /etc/default/kwbackup; set +a; /usr/bin/kwbackup -c /etc/kwbackup/shop.yaml --database
 ```
 
 `set -a` обязателен: без него присваивания из файла станут переменными
@@ -407,7 +407,7 @@ MYSQL_PWD=...
 S3_ACCESS_KEY=...
 S3_SECRET_KEY=...
 
-30 3 * * * root /usr/local/bin/kwbackup -c /etc/kwbackup/shop.yaml --database
+30 3 * * * root /usr/bin/kwbackup -c /etc/kwbackup/shop.yaml --database
 ```
 
 Cron выставляет такие переменные всем заданиям файла. Это вариант для
@@ -577,6 +577,10 @@ kwbackup --config shop.yaml --verify --all    # по всем копиям (до
 Только в каталог, который указан в `--to`. В живую базу инструмент не пишет:
 дамп скачивается как есть, импорт — осознанный ручной шаг. Каталог не
 очищается, поэтому восстанавливайте в пустой.
+
+Для `incremental` это обязательно: GNU tar удаляет файлы, которых нет в
+цепочке, поэтому восстанавливать цепочку можно только в пустой или ещё не
+созданный каталог, и только отдельным запуском (без других секций).
 
 У каждой секции есть рубильник:
 

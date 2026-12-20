@@ -252,7 +252,7 @@ database:
 set -a; . /etc/default/kwbackup; set +a
 
 kwbackup -c /etc/kwbackup/shop.yaml --check     # 0 — можно запускать
-kwbackup -c /etc/kwbackup/shop.yaml --dry-run   # точные команды, без заливки
+kwbackup -c /etc/kwbackup/shop.yaml --database --dry-run   # точные команды, без заливки
 kwbackup -c /etc/kwbackup/shop.yaml --database
 kwbackup -c /etc/kwbackup/shop.yaml --list
 ```
@@ -288,6 +288,8 @@ database:
 
 * `password_env` — имя переменной с паролем (значение уходит в `MYSQL_PWD`
   или `PGPASSWORD`). Без него клиент берёт `~/.my.cnf` или `~/.pgpass`.
+  Для `sqlite` `host` — путь к файлу базы: он должен существовать, дамп идёт
+  через `sqlite3 -readonly`, пропавшая база не создаётся пустой.
 * `args` **дополняют** дефолтные опции, а не заменяют их.
 * `ignore_table: [shop.sessions]` исключает таблицы из дампа.
 * `catch_up: true` создаёт пропущенную weekly/monthly копию при следующем
@@ -464,8 +466,11 @@ kwbackup -c files.yaml --restore --vault    --to /srv/restore --at 2026-11-17
 zstd -dc /srv/restore/shop_2026-11-09-03-30-00.sql.zst | mysql shop
 ```
 
-Каталог `--to` не очищается, поэтому восстанавливайте в пустой. У каждой
-секции есть блок `restore`: `enabled` (по умолчанию `true`) запрещает
+Каталог `--to` не очищается, поэтому восстанавливайте в пустой. Исключение —
+`incremental`: GNU tar удаляет файлы, которых нет в цепочке, поэтому он
+восстанавливается только в пустой (или ещё не созданный) каталог и не вместе
+с другими секциями в одном запуске. У каждой секции есть блок `restore`:
+`enabled` (по умолчанию `true`) запрещает
 восстановление на этом хосте, если поставить `false`; обход — `--force`.
 У `vault` там же порядок слоёв (`order`, `priority`) и `chown`.
 

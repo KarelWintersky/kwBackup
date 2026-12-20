@@ -3,6 +3,20 @@
 Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 версии — [Semantic Versioning](https://semver.org/lang/ru/).
 
+## [0.99.98] — 2026-12-20
+
+### Changed
+
+- `debian/control`: `zstd` добавлен в Build-Depends (e2e-тесты его запускают).
+- Примеры cron/systemd и `docs/usage.md` используют `/usr/bin/kwbackup`
+  — путь из пакета, а не `/usr/local/bin`.
+- README и `docs/usage.md`: в первом сценарии `--dry-run` теперь с
+  `--database` (без действия он печатает только список); описаны ограничения
+  восстановления `incremental`, `sqlite -readonly` и проверка `dest`
+  в storage.
+- `makefile`: fallback версии из `debian/changelog` работает и без
+  `dpkg-parsechangelog` (через `awk`).
+
 ## [0.99.97] — 2026-12-20
 
 ### Fixed
