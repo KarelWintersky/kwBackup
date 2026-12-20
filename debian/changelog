@@ -1,3 +1,24 @@
+kwbackup (0.99.96) unstable; urgency=medium
+
+  * fix(verify): recursive listing, per-target emptiness, empty archives, vault base
+
+    Batch 6 of the audit (middle incremental layers and vault sha256 remain
+    postponed by decision):
+
+    * Rclone.lsf passes -R, so nested storage files are visible to --list,
+      --verify and stats; action_verify gains a storage branch that reports the
+      remote file count and flags empty destinations.
+    * --verify now reports "no copies" per expected target instead of skipping
+      empty targets silently; database targets are checked as a whole.
+    * _verify_one rejects empty database dumps and empty tar streams.
+    * Vault starts a new base when the active targets have no layers even if a
+      local index from another destination exists; --verify --all requires at
+      least one base manifest.
+
+    tests: 5 new e2e cases, 106/106 e2e, selftest ok.
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Sun, 20 Dec 2026 19:52:50 +0300
+
 kwbackup (0.99.95) unstable; urgency=medium
 
   * fix: close the audit data-loss cases

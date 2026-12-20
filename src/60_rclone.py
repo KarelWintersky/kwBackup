@@ -75,7 +75,7 @@ class Rclone:
         """List files under remote:path as RemoteFile objects (empty if missing)."""
         if DRY and not force:
             return []
-        res = self.run("lsf", "--files-only", "--format", "pst",
+        res = self.run("lsf", "-R", "--files-only", "--format", "pst",
                        path.rstrip("/") + "/", check=False, capture=True,
                        force=force)
         if res.returncode != 0:

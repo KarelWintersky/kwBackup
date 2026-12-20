@@ -1553,6 +1553,118 @@ incremental:
         env.cleanup()
 
 
+def test_verify_empty_tar_rejected():
+    env = Env()
+    try:
+        root = env.dir / "site"
+        root.mkdir()
+        (root / "a.txt").write_text("a")
+        env.base_config(extra=f"""
+archive:
+  enabled: true
+  compressor: none
+  name: site
+  root: {root}
+  targets: ["fake:/ARCHIVE"]
+""")
+        env.run("-c", env.config, "-a")
+        name = next(path for path in env.cloud_tree() if path.startswith("ARCHIVE/site_"))
+        (env.cloud / name).write_bytes(b"")
+        res = env.run("-c", env.config, "--verify", expect=5)
+        assert "archive is empty" in res.stdout, res.stdout
+    finally:
+        env.cleanup()
+
+
+def test_verify_reports_empty_target():
+    env = Env()
+    try:
+        root = env.dir / "site"
+        root.mkdir()
+        (root / "a.txt").write_text("a")
+        env.base_config(extra=f"""
+archive:
+  enabled: true
+  compressor: zstd
+  name: site
+  root: {root}
+  targets: ["fake:/A", "fake:/B"]
+""")
+        env.run("-c", env.config, "-a")
+        for path in (env.cloud / "B").rglob("*"):
+            if path.is_file():
+                path.unlink()
+        res = env.run("-c", env.config, "--verify", "--all", expect=5)
+        assert "no copies" in res.stdout, res.stdout
+    finally:
+        env.cleanup()
+
+
+def test_storage_verify_and_list_recursive():
+    env = Env()
+    try:
+        src = env.dir / "uploads"
+        (src / "sub").mkdir(parents=True)
+        (src / "sub" / "x.txt").write_text("x")
+        env.base_config(extra=f"""
+storage:
+  enabled: true
+  mode: copy
+  targets: ["fake:/S"]
+  sources: [{src}]
+""")
+        env.run("-c", env.config, "-s")
+        log = (env.dir / "rclone.log").read_text().splitlines()
+        assert any("lsf" in line and "-R" in line for line in log), log[-3:]
+        env.run("-c", env.config, "--list")
+        res = env.run("-c", env.config, "--verify")
+        assert "S/uploads" in res.stdout and "✓" in res.stdout, res.stdout
+        nested = env.cloud / "S" / "uploads" / "sub" / "x.txt"
+        nested.unlink()
+        res = env.run("-c", env.config, "--verify", expect=5)
+        assert "no files" in res.stdout, res.stdout
+    finally:
+        env.cleanup()
+
+
+def test_vault_new_target_starts_base():
+    env = Env()
+    try:
+        root, _ = _vault_setup(env)
+        env.run("-c", env.config, "--vault", "--full")
+        cfg = env.config.read_text(encoding="utf-8").replace(
+            '["fake:/V"]', '["fake:/V2"]')
+        env.write_config(cfg)
+        env.run("-c", env.config, "--vault")
+        manifests = _vault_layer_paths(env.cloud / "V2")
+        assert manifests, list((env.cloud / "V2").iterdir())
+        last = json.loads(Path(manifests[-1]).read_text(encoding="utf-8"))
+        assert last.get("base") is True, last
+        out = env.dir / "restore"
+        env.run("-c", env.config, "--restore", "--vault", "--to", out)
+        assert (out / "a.txt").exists(), list(out.rglob("*"))
+    finally:
+        env.cleanup()
+
+
+def test_vault_verify_all_requires_base():
+    env = Env()
+    try:
+        root, _ = _vault_setup(env)
+        env.run("-c", env.config, "--vault", "--full")
+        (root / "a.txt").write_text("b", encoding="utf-8")
+        time.sleep(1.1)
+        env.run("-c", env.config, "--vault")
+        base = env.cloud / "V"
+        layers = _vault_layer_paths(base)
+        assert len(layers) >= 2, layers
+        Path(layers[0]).unlink()
+        res = env.run("-c", env.config, "--verify", "--all", expect=5)
+        assert "no base layer" in res.stdout, res.stdout
+    finally:
+        env.cleanup()
+
+
 def test_unknown_key_is_a_warning():
     """A leftover key must not stop a backup; it is reported and ignored."""
     env = Env()
@@ -3033,6 +3145,11 @@ TESTS = [test_database_retention, test_database_disabled, test_storage_sync, tes
          test_storage_sync_rejects_overlapping_dest,
          test_storage_sync_empty_subdir_refused,
          test_incremental_at_respects_initial_day,
+         test_verify_empty_tar_rejected,
+         test_verify_reports_empty_target,
+         test_storage_verify_and_list_recursive,
+         test_vault_new_target_starts_base,
+         test_vault_verify_all_requires_base,
          test_s3_custom_options]
 
 

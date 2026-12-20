@@ -227,13 +227,19 @@ def _verify_one(uploader, remote_dir, rf, workdir, kind):
         _test_compression(local)
         if kind == "database":
             head = _peek_decompressed(local)
-            if head and not any(m in head for m in MARKERS):
+            if not head:
+                return "dump is empty"
+            if not any(m in head for m in MARKERS):
                 return "decompresses, but no SQL header found"
         elif kind == "incremental":
+            if got == 0:
+                return "archive is empty"
             run(["tar", "-tf", str(local)])
         elif kind == "archive":
             head = _peek_decompressed(local, 1024)
-            if head and not head.startswith(b"\x00") and not _tar_readable(local):
+            if not head:
+                return "archive is empty"
+            if not head.startswith(b"\x00") and not _tar_readable(local):
                 return "archive is not a readable tar stream"
         return None
     except (CommandError, OSError) as exc:
@@ -283,6 +289,7 @@ def action_verify(cfg, args):
                 if not _wanted(target, args.from_upstream):
                     continue
                 uploader = rclone_for(cfg, target.partition(":")[0], cfg.database)
+                found = False
                 for cls in RETENTION_CLASSES:
                     remote_dir = target_join(
                         target, dbname if multi else None, cls.upper())
@@ -290,12 +297,16 @@ def action_verify(cfg, args):
                                          f"{dbname}_"), key=lambda f: f.ts)
                     if not files:
                         continue
+                    found = True
                     for rf in (files if args.all else files[-1:]):
                         label = f"{remote_dir}/{rf.name}"
                         LOG.info("verifying %s (%s)", label, fmt_bytes(rf.size))
                         report(label, _verify_one(uploader, remote_dir, rf,
                                                   cfg.temp_dir, "database"))
                         checked += 1
+                if not found:
+                    report(f"{target} ({dbname})", "no copies")
+                    checked += 1
 
     if (cfg.archive.enabled or args.force) and cfg.archive.targets:
         for target in cfg.archive.targets:
@@ -305,11 +316,28 @@ def action_verify(cfg, args):
             remote_dir = target.rstrip("/")
             files = sorted(owned([f for f in uploader.lsf(remote_dir) if f.ts],
                                  f"{cfg.archive.name}_"), key=lambda f: f.ts)
+            if not files:
+                report(remote_dir, "no copies")
+                checked += 1
+                continue
             for rf in (files if args.all else files[-1:]):
                 label = f"{remote_dir}/{rf.name}"
                 LOG.info("verifying %s (%s)", label, fmt_bytes(rf.size))
                 report(label, _verify_one(uploader, remote_dir, rf,
                                           cfg.temp_dir, "archive"))
+                checked += 1
+
+    if (cfg.storage.enabled or args.force) and cfg.storage.targets:
+        for target in cfg.storage.targets:
+            if not _wanted(target, args.from_upstream):
+                continue
+            uploader = rclone_for(cfg, target.partition(":")[0], cfg.storage)
+            for src, dest in cfg.storage.sources:
+                sub = source_dest(src, dest)
+                remote_dir = target_join(target, sub)
+                files = uploader.lsf(remote_dir)
+                label = f"{remote_dir} ({len(files)} file(s))"
+                report(label, None if files else "no files")
                 checked += 1
 
     if (cfg.incremental.enabled or args.force) and cfg.incremental.targets:
@@ -323,9 +351,15 @@ def action_verify(cfg, args):
             for chain, kind, _ts, rf in inc_entries(uploader.lsf(remote_dir), inc.name):
                 groups.setdefault(chain, {"full": [], "inc": []})[kind].append(rf)
             chains = sorted(groups)
+            if not chains:
+                report(remote_dir, "no copies")
+                checked += 1
+                continue
             for chain in (chains if args.all else chains[-1:]):
                 group = groups[chain]
                 if not group["full"]:
+                    report(f"{remote_dir} {chain}", "no full copy")
+                    checked += 1
                     continue
                 fulls = sorted(group["full"], key=lambda f: f.ts or dt.datetime.min)
                 incs = sorted(group["inc"], key=lambda f: f.ts or dt.datetime.min)
@@ -357,8 +391,9 @@ def action_verify(cfg, args):
             if broken:
                 rc = EXIT_VERIFY
             selected = manifests if args.all else vault_latest_chain(manifests)
-            if not selected:
+            if not selected or not any(m.get("base") for _n, m in selected):
                 report(f"{target}: no base layer", "not restorable")
+                checked += 1
                 continue
             sizes = store.list()
             problems, volumes = [], set()

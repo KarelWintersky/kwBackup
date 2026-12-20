@@ -723,7 +723,10 @@ def action_vault(cfg, args):
         if index.empty() and has_layers and not args.full:
             _vault_rebuild_index(stores, index, warnings)
 
-        if args.full or (index.empty() and not has_layers):
+        if args.full or not has_layers:
+            # No layers on the active targets (first run, or targets changed):
+            # the index from another destination must not produce a non-base
+            # layer that cannot be restored.
             source = vault_snapshot_date()
             changes = vault_scan(root, warnings, vault.exclude)
             stats = _vault_commit(cfg, stores, index, changes, [], set(),
