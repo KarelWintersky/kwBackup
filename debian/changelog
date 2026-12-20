@@ -1,3 +1,25 @@
+kwbackup (0.99.85) unstable; urgency=medium
+
+  * docs: rclone.conf can hold the S3 keys (one remote per bucket)
+
+    The docs claimed bucket keys cannot live in rclone.conf because BEGET sets
+    env_auth=false. That is wrong: env_auth only disables AWS_* environment
+    variables, while access_key_id and secret_access_key in the remote section
+    work. Since BEGET issues a key pair per bucket, the rule is one remote per
+    bucket (or per group sharing a key), with the section name equal to the
+    upstream key - then the task YAML carries no secrets at all and can be
+    published.
+
+    docs/configuration.md gets a rewritten "Ключи S3-провайдера" section: source
+    precedence (flags, rclone.conf, env), examples for keys in rclone.conf and
+    for flags via ${ENV}, and a table for the public-repository case. The README
+    rclone and secrets sections, docs/usage.md security list, docs/migration.md,
+    the kwbackup.default comments and examples/full.yaml are updated to match.
+
+    docs only, no code changes.
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Sun, 20 Dec 2026 15:27:27 +0300
+
 kwbackup (0.99.84) unstable; urgency=medium
 
   * docs(readme): rewrite the README as a proper manual

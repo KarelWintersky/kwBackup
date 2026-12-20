@@ -631,14 +631,18 @@ kwbackup --config uploads.yaml --restore --storage --to /srv/restore
 * Скрипт работает от root (нужен доступ к сокету БД и `/etc/kwbackup`).
   systemd-юнит в примерах включает `NoNewPrivileges`, `ProtectSystem=full`,
   `ProtectHome=read-only`.
-* Ключи S3-бакета (BEGET, minio-подобные) — единственный рабочий механизм —
-  флаги `--s3-access-key-id` / `--s3-secret-access-key` в `rclone.args`.
-  Файл с ними — `0600`; ключи можно подставлять из `/etc/default/kwbackup`.
+* Ключи S3-бакета (BEGET, minio-подобные) — либо в `rclone.conf`:
+  `access_key_id` / `secret_access_key` в секции remote (у BEGET один remote
+  на бакет, имя секции = имя upstream, файл `0600`), либо флагами
+  `--s3-access-key-id` / `--s3-secret-access-key` в `s3-custom-options`
+  или `rclone.args` — литералами или через `${ENV}` из
+  `/etc/default/kwbackup`. Флаги перекрывают значения из `rclone.conf`.
   Пароли БД — через `password_env`.
-* `/etc/kwbackup/defaults.yaml` может содержать ключи для единственного бакета:
-  тогда это тоже файл `0600`.
-* Ключи на аккаунт можно держать в `rclone.conf` — это штатно; флаги
-  в `rclone.args` их перекрывают для конкретного бакета.
+* Публичный репозиторий: файл задачи без секретов — ключи в `rclone.conf`
+  или `${ENV}`, а приватные файлы (`rclone.conf`, `/etc/default/kwbackup`,
+  `defaults.yaml` с ключами) остаются на хосте с правами `0600`.
+* `/etc/kwbackup/defaults.yaml` может содержать ключи для единственного бакета
+  и даже целиком секцию `upstreams`: тогда это тоже файл `0600`.
 * `--restore` не пишет в живые базы и не удаляет файлы: дамп скачивается
   как есть, импорт делает человек.
 * **Копии не шифруются на клиенте**: в облако уходит обычный `.sql.zst`

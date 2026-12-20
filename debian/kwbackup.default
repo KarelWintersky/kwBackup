@@ -17,8 +17,10 @@
 #     s3-custom-options:
 #       s3-access-key-id: ${BEGET_SHOP_KEY}
 #       s3-secret-access-key: ${BEGET_SHOP_SECRET}
-# Ключи BEGET в rclone.conf не работают: env_auth = false, поэтому в итоге
-# они всё равно уходят флагами --s3-access-key-id / --s3-secret-access-key.
+# Альтернатива: ключи бакета можно положить прямо в rclone.conf — поля
+# access_key_id / secret_access_key в секции remote (у BEGET один remote
+# на бакет, имя секции = имя upstream). Тогда здесь нужны только пароли
+# БД, а файл задачи не содержит секретов и годится для публичного репо.
 MYSQL_PWD=change-me
 BEGET_SHOP_KEY=<ACCESS_KEY_BUCKET_SHOP>
 BEGET_SHOP_SECRET=<SECRET_KEY_BUCKET_SHOP>

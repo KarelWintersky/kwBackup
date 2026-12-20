@@ -90,10 +90,11 @@ retention:
   Если списки были большими — перенесите маски вручную.
 * Переменные `NOW`, `NOW_DOW`, `NOW_DAY` — вычислялись в старом конфиге,
   новая версия делает это сама.
-* `RCLONE_CUSTOM_OPTIONS` с ключами доступа переносятся в `rclone.args` —
-  это и есть рабочий механизм для BEGET (ключи на бакет, `env_auth = false`).
-  Файл с ключами держите `0600`; ключи можно заменить на `${BEGET_SHOP_KEY}`
-  из `/etc/default/kwbackup`.
+* `RCLONE_CUSTOM_OPTIONS` переносятся в `args` апстрима (флаги rclone).
+  Если ключи доступа лучше держать в `rclone.conf` — `access_key_id` /
+  `secret_access_key` в секции remote, для BEGET один remote на бакет, —
+  удалите их из `args` и перенесите в `rclone.conf` (файл `0600`). Либо
+  замените литералы на `${BEGET_SHOP_KEY}` из `/etc/default/kwbackup`.
 
 ## Что проверить после миграции
 

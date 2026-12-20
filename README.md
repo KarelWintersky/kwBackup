@@ -118,23 +118,31 @@ make dist       # только dist/kwbackup
 S3-провайдера. Удобно держать отдельный файл на бакет:
 
 ```ini
-# /etc/kwbackup/rclone_beget.conf
+# /etc/kwbackup/rclone_beget.conf  (chmod 600, в git не попадает)
 [beget]
 type = s3
 provider = Other
 endpoint = <endpoint из панели провайдера>
 region = <region>
 acl = private
+# Ключи бакета можно положить сюда же — один remote на бакет:
+# access_key_id = ...
+# secret_access_key = ...
 ```
 
 Имя секции (`[beget]`) — это ключ upstream: он же используется в `targets`
 как `beget:/путь`. Файл подключается через `upstreams.<имя>.config`.
 
-Ключи доступа к бакету в `rclone.conf` не работают: у BEGET и подобных
-провайдеров `env_auth = false`, ключи выдаются на бакет и передаются флагами
-`--s3-access-key-id` / `--s3-secret-access-key`. В конфиге задачи для этого
-есть `s3-custom-options`. Если ключи у вас на аккаунт, их можно оставить
-в `rclone.conf`, а `s3-custom-options` не задавать.
+У BEGET ключи выдаются на бакет. Их можно хранить прямо в этом файле: тогда
+на каждый бакет (или группу бакетов с общим ключом) делается свой remote,
+а имя секции совпадает с ключом upstream. В файле задачи при этом нет
+секретов вообще — его можно публиковать.
+
+Второй способ — один общий remote без ключей, а ключи передавать флагами
+через `s3-custom-options` как `${ИМЯ}` (значения — в `/etc/default/kwbackup`).
+Переменные `AWS_*` работают только при `env_auth = true`, поэтому для BEGET
+по умолчанию не годятся. Подробности и примеры — в
+[`docs/configuration.md`](docs/configuration.md#ключи-s3-провайдера).
 
 ### defaults.yaml
 
@@ -195,6 +203,12 @@ BEGET_SHOP_SECRET=...
 `set -a; . /etc/default/kwbackup; set +a`. `sudo` окружение не передаёт,
 поэтому `sudo -E` работает только с заранее экспортированными переменными.
 
+Ключи S3-бакета можно вообще не упоминать в задачах: положите их прямо
+в `rclone.conf` (`access_key_id` / `secret_access_key`, один remote на
+бакет) — тогда файл задачи не содержит секретов и годится для публичного
+репозитория. Этот способ и `${ENV}` описаны в
+[`docs/configuration.md`](docs/configuration.md#ключи-s3-провайдера).
+
 ## Первый сценарий
 
 Минимальный бэкап — одна база в бакет. Начните с примера из пакета
@@ -225,6 +239,9 @@ database:
   databases: [shop]
   # retention, compressor, тип БД и хост — из defaults.yaml
 ```
+
+Если ключи лежат в `rclone.conf` (см. [rclone](#rclone)), строки
+`s3-custom-options` с ключами здесь не нужны — остаётся только `config:`.
 
 Дальше — проверка, примерка и боевой запуск:
 

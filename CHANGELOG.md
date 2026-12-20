@@ -3,6 +3,21 @@
 Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 версии — [Semantic Versioning](https://semver.org/lang/ru/).
 
+## [0.99.85] — 2026-12-20
+
+### Fixed
+
+- Документация: убрано неверное утверждение, что ключи S3 нельзя хранить
+  в `rclone.conf`. Поля `access_key_id`/`secret_access_key` в секции remote
+  работают, в том числе для бакетных ключей BEGET (один remote на бакет,
+  имя секции = имя upstream); `env_auth = false` отключает только
+  переменные `AWS_*`.
+- `docs/configuration.md`: раздел «Ключи S3-провайдера» переписан —
+  приоритет источников (флаги → rclone.conf → env), примеры для обоих
+  способов хранения, таблица для публичного репозитория. То же коротко
+  отражено в README, `docs/usage.md`, `docs/migration.md`,
+  `debian/kwbackup.default` и комментариях `examples/full.yaml`.
+
 ## [0.99.84] — 2026-11-18
 
 ### Changed
