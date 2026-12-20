@@ -124,7 +124,7 @@ def action_restore(cfg, args):
                 f"restore: {name} restore is disabled in the config "
                 f"({name}.restore.enabled: false); add --force to override")
 
-    cfg.temp_dir.mkdir(parents=True, exist_ok=True)
+    ensure_temp_dir(cfg)
     dest_dir = Path(args.to)
     stats = {"files": 0, "bytes": 0}
 

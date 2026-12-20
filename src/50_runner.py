@@ -21,6 +21,35 @@ class CommandError(Exception):
                          + (f": {stderr.strip()[:2000]}" if stderr.strip() else ""))
 
 
+def ensure_private_dir(path, mode=0o700):
+    """Create or validate a directory only the current user can use.
+
+    Raises OSError with a user-facing message when the path is a symlink, a
+    regular file, owned by someone else, or cannot be created.
+    """
+    path = Path(path)
+    try:
+        st = path.lstat()
+    except FileNotFoundError:
+        path.mkdir(parents=True, exist_ok=True)
+        os.chmod(path, mode)
+        st = path.lstat()
+    if not stat.S_ISDIR(st.st_mode):
+        raise OSError(f"not a directory: {path}")
+    if st.st_uid != os.geteuid():
+        raise OSError(f"owned by uid {st.st_uid}, expected {os.geteuid()}: {path}")
+    if stat.S_IMODE(st.st_mode) & 0o077:
+        os.chmod(path, mode)
+    return path
+
+
+def ensure_temp_dir(cfg):
+    try:
+        return ensure_private_dir(cfg.temp_dir)
+    except OSError as exc:
+        raise ActionFailed(f"temp dir {cfg.temp_dir}: {exc}") from None
+
+
 def _fmt_cmd(cmd):
     return " ".join(cmd)
 

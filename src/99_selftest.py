@@ -369,8 +369,9 @@ notify:
         def __exit__(self, *exc):
             return False
 
-        def starttls(self):
+        def starttls(self, context=None):
             sent["tls"] = True
+            sent["tls_context"] = context is not None
 
         def login(self, user, password):
             sent["login"] = (user, password)
@@ -389,7 +390,7 @@ notify:
         smtplib.SMTP = real_smtp
     check("mail delivery", sent.get("subject") == "subj"
           and sent.get("to") == "a@example.com, b@example.com"
-          and sent.get("tls") is True, sent)
+          and sent.get("tls") is True and sent.get("tls_context") is True, sent)
 
     posted = {}
     real_http = Notifier._http_json
@@ -406,6 +407,27 @@ notify:
           posted.get("payload", {}).get("chat_id") == "42"
           and posted.get("url", "").endswith("/sendMessage")
           and "token-123" in posted.get("url", ""), posted)
+
+    # runner: private directories refuse symlinks/files and tighten mode
+    with tempfile.TemporaryDirectory() as tmp:
+        priv = ensure_private_dir(Path(tmp) / "priv")
+        check("private dir mode",
+              stat.S_IMODE(priv.stat().st_mode) == 0o700,
+              oct(stat.S_IMODE(priv.stat().st_mode)))
+        link = Path(tmp) / "link"
+        link.symlink_to(priv)
+        try:
+            ensure_private_dir(link)
+            check("private dir rejects symlink", False, "accepted symlink")
+        except OSError:
+            pass
+        plain = Path(tmp) / "file"
+        plain.write_text("x", encoding="utf-8")
+        try:
+            ensure_private_dir(plain)
+            check("private dir rejects file", False, "accepted a file")
+        except OSError:
+            pass
 
     # runner: stderr of a failed stage is kept, tolerated exit codes warn
     with tempfile.TemporaryDirectory() as tmp:

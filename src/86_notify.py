@@ -123,7 +123,7 @@ class Notifier:
             raise RuntimeError(f"environment variable {mail.user_env} is not set")
         with smtplib.SMTP(mail.smtp_host, mail.port, timeout=timeout) as smtp:
             if mail.tls:
-                smtp.starttls()
+                smtp.starttls(context=ssl.create_default_context())
             if user:
                 smtp.login(user, password)
             smtp.send_message(message)

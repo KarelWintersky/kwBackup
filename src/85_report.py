@@ -264,7 +264,7 @@ def _tar_readable(path):
 
 
 def action_verify(cfg, args):
-    cfg.temp_dir.mkdir(parents=True, exist_ok=True)
+    ensure_temp_dir(cfg)
     rc = EXIT_OK
     checked = 0
     multi = len(cfg.database.databases) > 1

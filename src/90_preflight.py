@@ -73,12 +73,13 @@ def preflight_problems(cfg, actions):
             problems.append(f"binary not found in PATH: {binary}")
 
     try:
-        cfg.temp_dir.mkdir(parents=True, exist_ok=True)
+        ensure_private_dir(cfg.temp_dir)
         probe = cfg.temp_dir / f".probe-{os.getpid()}"
-        probe.write_bytes(b"x")
+        fd = os.open(probe, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        os.close(fd)
         probe.unlink()
     except OSError as exc:
-        problems.append(f"temp dir {cfg.temp_dir}: {exc.strerror}")
+        problems.append(f"temp dir {cfg.temp_dir}: {exc.strerror or exc}")
 
     for upstream in cfg.upstreams.values():
         if upstream.config and not Path(upstream.config).exists():

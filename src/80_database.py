@@ -57,7 +57,7 @@ def action_database(cfg, args):
         LOG.warning("database backup is disabled in config (use --force to override)")
         return {"skipped": True}
 
-    cfg.temp_dir.mkdir(parents=True, exist_ok=True)
+    ensure_temp_dir(cfg)
     now = dt.datetime.now()
     stamp = now.strftime(TS_FORMAT)
     ext = COMPRESSOR_EXT[db.compressor]

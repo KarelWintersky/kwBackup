@@ -13,11 +13,12 @@
 
 def _snapshot_path(inc):
     path = Path(inc.snapshot)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        path.parent.chmod(0o700)
-    except OSError:
-        pass
+    if not path.parent.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            path.parent.chmod(0o700)
+        except OSError:
+            pass
     return path
 
 
@@ -31,7 +32,7 @@ def action_incremental(cfg, args):
     if not root.is_dir():
         raise ActionFailed(f"incremental: root is not a directory: {inc.root!r}")
 
-    cfg.temp_dir.mkdir(parents=True, exist_ok=True)
+    ensure_temp_dir(cfg)
     snapshot = _snapshot_path(inc)
     # GNU tar updates the snapshot while packing; uploading happens later.
     # Work on a copy and replace the real snapshot only after every target

@@ -14,8 +14,10 @@ import json
 import os
 import shutil
 import socket
+import stat
 import subprocess
 import sys
+import tarfile
 import tempfile
 import threading
 import time
@@ -1324,6 +1326,49 @@ def test_incremental_restore_with_two_fulls():
         env.run("-c", env.config, "--restore", "-i", "--to", out)
         assert (out / "a.txt").read_text() == "v3", (out / "a.txt").read_text()
         assert (out / "d.txt").read_text() == "d1", list(out.rglob("*"))
+    finally:
+        env.cleanup()
+
+
+def test_archive_dash_filename_is_not_an_option():
+    """File names from include are operands: tar must not parse them as flags."""
+    env = Env()
+    try:
+        root = env.dir / "site"
+        root.mkdir()
+        (root / "--version").write_text("not an option", encoding="utf-8")
+        env.base_config(extra=f"""
+archive:
+  enabled: true
+  compressor: none
+  name: site
+  root: {root}
+  include: ["--*"]
+  targets: ["fake:/ARCHIVE"]
+""")
+        env.run("-c", env.config, "-a")
+        tree = env.cloud_tree()
+        name = next((p for p in tree if p.startswith("ARCHIVE/site_")), None)
+        assert name, tree
+        with tarfile.open(env.cloud / name) as archive:
+            assert "--version" in archive.getnames(), archive.getnames()
+    finally:
+        env.cleanup()
+
+
+def test_snapshot_keeps_existing_parent_mode():
+    """Creating a snapshot must not chmod a pre-existing shared directory."""
+    env = Env()
+    try:
+        root = env.dir / "data"
+        root.mkdir()
+        (root / "a.txt").write_text("a")
+        shared = env.dir / "shared"
+        shared.mkdir()
+        shared.chmod(0o755)
+        _incremental_config(env, root, shared / "data.snar")
+        env.run("-c", env.config, "-i")
+        assert stat.S_IMODE(shared.stat().st_mode) == 0o755, oct(shared.stat().st_mode)
     finally:
         env.cleanup()
 
@@ -2798,7 +2843,10 @@ TESTS = [test_database_retention, test_database_disabled, test_storage_sync, tes
          test_shared_target_keeps_foreign_archives,
          test_shared_target_keeps_foreign_databases,
          test_shared_target_prefix_collision,
-         test_unknown_key_is_a_warning, test_s3_custom_options]
+         test_unknown_key_is_a_warning,
+         test_archive_dash_filename_is_not_an_option,
+         test_snapshot_keeps_existing_parent_mode,
+         test_s3_custom_options]
 
 
 def main():

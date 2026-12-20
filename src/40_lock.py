@@ -7,22 +7,27 @@ class Locked(Exception):
 
 
 def lock_dir():
-    candidates = [Path("/run/kwbackup"), Path(tempfile.gettempdir()) / f"kwbackup-{os.getuid()}"]
+    candidates = [Path("/run/kwbackup"),
+                  Path(tempfile.gettempdir()) / f"kwbackup-{os.getuid()}"]
     for cand in candidates:
         try:
-            cand.mkdir(parents=True, exist_ok=True)
+            ensure_private_dir(cand)
         except OSError:
             continue
         if os.access(cand, os.W_OK | os.X_OK):
             return cand
-    raise Locked("no writable directory for lock files")
+    raise Locked("no safe writable directory for lock files")
 
 
 @contextlib.contextmanager
 def task_lock(name, config_path):
     """flock-based lock: the kernel releases it if the process dies."""
     path = lock_dir() / f"{name}.lock"
-    fh = open(path, "a+", encoding="utf-8")
+    try:
+        fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    except OSError as exc:
+        raise Locked(f"{name}: cannot open lock file: {exc}") from None
+    fh = os.fdopen(fd, "a+", encoding="utf-8")
     try:
         fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:

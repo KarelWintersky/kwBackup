@@ -85,7 +85,7 @@ def tar_args(root, include, exclude):
         raise ActionFailed("archive: no files matched the include list")
     if len(paths) > 5000:
         LOG.warning("archive: include list expanded to %d paths", len(paths))
-    return cmd + paths
+    return cmd + ["--"] + paths
 
 
 def tar_command(cfg, root):
@@ -103,7 +103,7 @@ def action_archive(cfg, args):
         raise ActionFailed(f"archive: root is not a directory: {ar.root!r}")
 
     mode = args.mode or ar.mode
-    cfg.temp_dir.mkdir(parents=True, exist_ok=True)
+    ensure_temp_dir(cfg)
     now = dt.datetime.now()
     stamp = now.strftime(TS_FORMAT)
     out_name = f"{ar.name}_{stamp}{ARCHIVE_EXT[ar.compressor]}"

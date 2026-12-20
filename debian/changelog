@@ -1,3 +1,27 @@
+kwbackup (0.99.92) unstable; urgency=medium
+
+  * fix(security): private temp/lock dirs, tar operands, SMTP TLS verification
+
+    Batch 3 of the review fixes:
+
+    * temp_dir and the lock directory must be real directories owned by the
+      current uid with mode 0700; ensure_private_dir creates or tightens them and
+      refuses symlinks/foreign owners. Preflight probes with O_CREAT|O_EXCL|
+      O_NOFOLLOW and lock files are opened with O_NOFOLLOW as well.
+    * tar_args inserts `--` before expanded include paths, so a file named like
+      `--version` is an operand, not an option.
+    * _snapshot_path only chmods the parent when it created it; an existing
+      shared directory like /tmp is left alone.
+    * Mail STARTTLS passes ssl.create_default_context(), verifying the server
+      certificate instead of stdlib's unverified fallback.
+
+    Tests: selftest checks private dir handling (0700, symlink/file rejected) and
+    that STARTTLS receives a context; e2e archives a file literally named
+    --version and checks an existing snapshot parent keeps its mode (75 checks,
+    94/94 e2e).
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Sun, 20 Dec 2026 19:14:56 +0300
+
 kwbackup (0.99.91) unstable; urgency=medium
 
   * fix: incremental snapshot rollback, tar exit 1, rsync sizes in vault

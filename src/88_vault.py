@@ -689,7 +689,7 @@ def action_vault(cfg, args):
         LOG.info("dry-run: vault would process %s -> %s",
                  vault.root, ", ".join(vault.targets))
         return stats
-    cfg.temp_dir.mkdir(parents=True, exist_ok=True)
+    ensure_temp_dir(cfg)
     state_dir = Path(vault.state_dir)
     state_dir.mkdir(parents=True, exist_ok=True)
     stores = [vault_store(cfg, target) for target in vault.targets]
@@ -871,7 +871,7 @@ def vault_restore(cfg, args):
 
     stats["files"] = 0
     destination.mkdir(parents=True, exist_ok=True)
-    cfg.temp_dir.mkdir(parents=True, exist_ok=True)
+    ensure_temp_dir(cfg)
     workdir = Path(tempfile.mkdtemp(prefix="vault-restore-", dir=str(cfg.temp_dir)))
     try:
         for number, ((layer, volume), entries) in enumerate(sorted_groups, 1):
