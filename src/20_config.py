@@ -883,10 +883,15 @@ def load_config(path, env=None, defaults=None, strict=False):
     _check_keys(st, "storage", "config.storage", warnings)
     st_enabled = _as_bool(st.get("enabled"), "config.storage.enabled", errors)
     errors.deferred = not (st_enabled or strict)
+    st_mode = (_as_str(st.get("mode"), "config.storage.mode", errors,
+                       _default("storage", "mode")) or "sync").lower()
+    if st_mode not in ("sync", "copy"):
+        errors.append(f"config.storage.mode: unsupported {st_mode!r} "
+                      "(allowed: sync, copy)")
+        st_mode = "sync"
     cfg.storage = StorageCfg(
         enabled=st_enabled,
-        mode=_as_str(st.get("mode"), "config.storage.mode", errors,
-                     _default("storage", "mode")) or "sync",
+        mode=st_mode,
         targets=_as_targets(st.get("targets"), "config.storage.targets", errors,
                             cfg.upstreams, types=("rclone",)),
         sources=_as_sources(st.get("sources"), "config.storage.sources",

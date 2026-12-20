@@ -3,6 +3,18 @@
 Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 версии — [Semantic Versioning](https://semver.org/lang/ru/).
 
+## [0.99.93] — 2026-12-20
+
+### Fixed
+
+- `storage.mode` проверяется в конфиге (`sync` | `copy`): недопустимое
+  значение — ошибка конфига, а не отказ в рантайме.
+- `debian/control`: `tar` добавлен в Depends, `rsync` — в Suggests.
+- `makefile`: если subject последнего коммита не похож на версию (merge),
+  версия берётся из верха `debian/changelog` — `make dist` и `make build`
+  собираются с merge-коммита. В коммит также попал `update:` target из
+  рабочего дерева.
+
 ## [0.99.92] — 2026-12-20
 
 ### Security

@@ -7,7 +7,11 @@
 
 SHELL         := /bin/bash
 PACKAGE       := kwbackup
-VERSION       := $(shell git log -1 --format=%s)
+# Use the commit subject when it looks like a version; merge commits do not,
+# so fall back to the top entry of debian/changelog.
+VERSION       := $(shell v=$$(git log -1 --format=%s 2>/dev/null); \
+                   case "$$v" in [0-9]*.[0-9]*) printf '%s' "$$v";; \
+                   *) dpkg-parsechangelog -S Version 2>/dev/null || printf '%s' "$$v";; esac)
 DEB_OPTS      ?=
 
 help: ##@help Show this help
@@ -26,6 +30,10 @@ build: ##@build Build dist/kwbackup and the .deb package
 
 deb: ##@build Build the .deb with debhelper (use DEB_OPTS=-d off Debian)
 	dpkg-buildpackage -b -us -uc $(DEB_OPTS)
+
+update:		##@build Update project from GIT
+	@echo Updating project from GIT
+	git pull --no-rebase
 
 check-version: ##@test Compare the commit subject with debian/changelog
 	@v="$$(git log -1 --format=%s)"; c="$$(dpkg-parsechangelog -S Version)"; \

@@ -9,9 +9,9 @@ Homepage: https://github.com/KarelWintersky/kwBackup
 
 Package: kwbackup
 Architecture: all
-Depends: python3 (>= 3.10), ${misc:Depends}
+Depends: python3 (>= 3.10), tar, ${misc:Depends}
 Recommends: rclone
-Suggests: default-mysql-client | mariadb-client, postgresql-client, zstd | gzip, pigz, rar
+Suggests: rsync, default-mysql-client | mariadb-client, postgresql-client, zstd | gzip, pigz, rar
 Description: backup tool for databases, file storage and archives
  kwBackup is a single-file Python 3 backup tool driven by a YAML scenario.
  It uploads dumps, directory trees, tar archives and versioned TAR layers

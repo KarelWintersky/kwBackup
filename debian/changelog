@@ -1,3 +1,22 @@
+kwbackup (0.99.93) unstable; urgency=medium
+
+  * chore: validate storage.mode, add tar/rsync to control, make version fallback
+
+    Batch 4 of the review fixes:
+
+    * storage.mode is validated by the config loader (sync|copy), so a typo is a
+      config error instead of a runtime failure after preflight passed; e2e
+      covers mode: mirror.
+    * debian/control: tar moves to Depends, rsync is suggested (vault rsync
+      transport).
+    * makefile: VERSION falls back to the top debian/changelog entry when the
+      HEAD subject is not a version (merge commits), so make dist/build work from
+      a merge. The working tree's `update` target is included as well.
+
+    tests: 75 checks, 95/95 e2e.
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Sun, 20 Dec 2026 19:17:14 +0300
+
 kwbackup (0.99.92) unstable; urgency=medium
 
   * fix(security): private temp/lock dirs, tar operands, SMTP TLS verification

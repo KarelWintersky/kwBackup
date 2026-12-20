@@ -1027,6 +1027,22 @@ vault:
         env.cleanup()
 
 
+def test_storage_mode_validated_in_config():
+    env = Env()
+    try:
+        env.base_config(extra=f"""
+storage:
+  enabled: true
+  mode: mirror
+  targets: ["fake:/S"]
+  sources: [{env.dir}]
+""")
+        res = env.run("-c", env.config, "--check", expect=2)
+        assert "config.storage.mode: unsupported 'mirror'" in res.stderr, res.stderr
+    finally:
+        env.cleanup()
+
+
 def test_archive_sync_mirrors():
     env = Env()
     try:
@@ -2780,6 +2796,7 @@ TESTS = [test_database_retention, test_database_disabled, test_storage_sync, tes
          test_documented_examples_validate, test_defaults_file_layer,
          test_builtin_defaults_only, test_build_version_and_shebang,
          test_mode_copy_in_config, test_mode_sync_rejected_in_config,
+         test_storage_mode_validated_in_config,
          test_incremental_vault_single_target_only,
          test_archive_sync_mirrors, test_database_sync_mirrors,
          test_defaults_file_covers_builtins, test_no_action_does_nothing,
