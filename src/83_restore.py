@@ -82,7 +82,16 @@ def _incremental_plan(uploader, inc, target, at):
         raise ActionFailed(f"restore: chain {chain} has no full dump")
     incs = sorted((ts, rf) for _, kind, ts, rf in in_chain if kind == "inc" and ts)
     if limit:
+        fulls = [item for item in fulls if item[0].date() <= limit.date()]
+        if not fulls:
+            raise ActionFailed(f"restore: chain {chain} has no full dump "
+                               f"before {limit:%Y-%m-%d}")
         incs = [item for item in incs if item[0].date() <= limit.date()]
+    # Only increments newer than the chosen full belong to it: a chain may
+    # have several fulls (e.g. the snapshot was lost), and replaying an older
+    # increment after a newer full would roll files back.
+    base_ts = fulls[-1][0]
+    incs = [item for item in incs if item[0] > base_ts]
     return chain, fulls[-1][1], [rf for _, rf in incs]
 
 

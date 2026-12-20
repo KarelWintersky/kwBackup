@@ -15,11 +15,20 @@ def parse_ts(name):
         return None
 
 
+OWNED_TS_RE = re.compile(r"\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}(?:\.|$)")
+
+
 def owned(files, prefix):
-    """Only files that belong to this config: named <prefix><timestamp>..."""
+    """Only files that belong to this config: <prefix><timestamp>...
+
+    The timestamp must follow the prefix immediately: a project named `shop`
+    must not claim `shop_test_2026-...` files in a shared directory.
+    """
     if not prefix:
         return list(files)
-    return [f for f in files if f.name.startswith(prefix)]
+    return [f for f in files
+            if f.name.startswith(prefix)
+            and OWNED_TS_RE.match(f.name[len(prefix):])]
 
 
 def plan_prune(files, retention, now=None, prefix=None):

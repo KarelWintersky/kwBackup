@@ -31,7 +31,7 @@ SECRET_HINT = ("access-key", "secret", "password", "token")
 COMPRESSOR_MAP = {"zip": "gzip", "pigz": "gzip", "gz": "gzip", "zst": "zstd"}
 
 
-def _unescape(text):
+def _shell_unescape(text):
     return SHELL_ESC.sub(r"\1", text)
 
 
@@ -50,9 +50,9 @@ def read_bash_config(path):
             continue
         name, raw = m.group("name"), m.group("value")
         if raw.startswith("("):
-            values[name] = [_unescape(v) for v in ARRAY_RE.findall(raw)]
+            values[name] = [_shell_unescape(v) for v in ARRAY_RE.findall(raw)]
         else:
-            values[name] = _unescape(raw.strip()[1:-1]) if raw.strip().startswith('"') else raw
+            values[name] = _shell_unescape(raw.strip()[1:-1]) if raw.strip().startswith('"') else raw
     return values
 
 

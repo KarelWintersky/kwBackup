@@ -33,6 +33,7 @@ h: ${HOME}/bin
     check("yaml empty str", doc["f"] == "")
     check("yaml quoted colon", doc["g"] == "a: b")
     check("yaml template", doc["h"] == "${HOME}/bin")
+    check("yaml escapes", yaml_loads('a: "x\\"y\\n"\n')["a"] == 'x"y\n')
     for bad, why in (("a:\n\tb: 1", "tabs"), ("a: &x 1", "anchor"),
                      ("a: |\n  t", "block scalar"), ("a: 1\na: 2", "duplicate key")):
         try:

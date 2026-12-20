@@ -1,3 +1,26 @@
+kwbackup (0.99.90) unstable; urgency=medium
+
+  * fix: yaml escape collision, prefix ownership, incremental restore
+
+    Three real bugs found by the review:
+
+    * src/92_migrate.py defined its own _unescape, which shadowed the three-arg
+      one from src/10_yaml.py in the concatenated single-file build, so a double
+      quoted scalar with a backslash escape raised TypeError. Renamed to
+      _shell_unescape; selftest covers \" and \n.
+    * owned() used a bare startswith, so project `shop` claimed and pruned
+      `shop_test_...` files in a shared target and could restore them. It now
+      requires the timestamp right after the prefix; e2e covers rotation and
+      restore with colliding names.
+    * incremental restore took the newest full plus every increment of the chain,
+      including older ones, rolling files back after a second full. Now only
+      increments newer than the chosen full are applied, and --at picks the
+      newest full not later than the date. e2e builds two fulls in one chain.
+
+    tests: 71 checks, 91/91 e2e.
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Sun, 20 Dec 2026 19:04:17 +0300
+
 kwbackup (0.99.89) unstable; urgency=medium
 
   * feat(config): only one target for incremental and vault for now

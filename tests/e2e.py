@@ -1253,6 +1253,79 @@ database:
         env.cleanup()
 
 
+def test_shared_target_prefix_collision():
+    """shop must not claim (or prune) shop_test files in a shared directory."""
+    env = Env()
+    try:
+        def config(dbname):
+            path = env.dir / f"{dbname}.yaml"
+            path.write_text(f"""
+project: {dbname}
+rclone: {{binary: {env.bin / "rclone"}}}
+upstreams: {{fake: {{}}}}
+database:
+  enabled: true
+  targets: ["fake:/DB"]
+  databases: [{dbname}]
+  retention: {{daily: {{keep: 1}}}}
+""", encoding="utf-8")
+            return path
+
+        shop, shop_test = config("shop"), config("shop_test")
+        env.run("-c", shop, "-d")
+        time.sleep(1.1)
+        env.run("-c", shop_test, "-d")
+        time.sleep(1.1)
+        env.run("-c", shop, "-d")
+        names = [Path(item).name for item in env.cloud_tree()]
+        assert sum(n.startswith("shop_test_") for n in names) == 1, names
+        assert sum(n.startswith("shop_") and not n.startswith("shop_test_")
+                   for n in names) == 1, names
+
+        # a newer shop_test dump must not be picked by shop's restore
+        time.sleep(1.1)
+        env.run("-c", shop_test, "-d")
+        out = env.dir / "restored"
+        env.run("-c", shop, "--restore", "-d", "--to", out)
+        files = list(out.glob("*.sql.zst"))
+        assert len(files) == 1, files
+        assert files[0].name.startswith("shop_") and "shop_test" not in files[0].name, files
+    finally:
+        env.cleanup()
+
+
+def test_incremental_restore_with_two_fulls():
+    """An increment older than the newest full must not be replayed."""
+    env = Env()
+    try:
+        root = env.dir / "data"
+        root.mkdir()
+        (root / "a.txt").write_text("v1")
+        snap = env.dir / "state" / "data.snar"
+        _incremental_config(env, root, snap)
+        env.run("-c", env.config, "-i")        # full 1: a=v1
+        time.sleep(1.1)
+        (root / "a.txt").write_text("v2")
+        env.run("-c", env.config, "-i")        # inc 1: a=v2
+        snap.unlink()
+        time.sleep(1.1)
+        (root / "a.txt").write_text("v3")
+        env.run("-c", env.config, "-i")        # full 2: a=v3
+        time.sleep(1.1)
+        (root / "d.txt").write_text("d1")
+        env.run("-c", env.config, "-i")        # inc 2: d=d1
+        tree = env.cloud_tree()
+        assert len([p for p in tree if "_full_" in p]) == 2, tree
+        assert len([p for p in tree if "_inc_" in p]) == 2, tree
+
+        out = env.dir / "restored"
+        env.run("-c", env.config, "--restore", "-i", "--to", out)
+        assert (out / "a.txt").read_text() == "v3", (out / "a.txt").read_text()
+        assert (out / "d.txt").read_text() == "d1", list(out.rglob("*"))
+    finally:
+        env.cleanup()
+
+
 def test_unknown_key_is_a_warning():
     """A leftover key must not stop a backup; it is reported and ignored."""
     env = Env()
@@ -2615,6 +2688,7 @@ TESTS = [test_database_retention, test_database_disabled, test_storage_sync, tes
          test_incremental_changed_file_lands_in_increment,
          test_incremental_retention_drops_whole_chain,
          test_incremental_missing_snapshot_forces_full,
+         test_incremental_restore_with_two_fulls,
          test_incremental_restore_chain,
          test_incremental_restore_applies_deletion,
          test_incremental_list_and_verify,
@@ -2665,6 +2739,7 @@ TESTS = [test_database_retention, test_database_disabled, test_storage_sync, tes
          test_restore_from_upstream, test_unknown_upstream_rejected,
          test_shared_target_keeps_foreign_archives,
          test_shared_target_keeps_foreign_databases,
+         test_shared_target_prefix_collision,
          test_unknown_key_is_a_warning, test_s3_custom_options]
 
 
