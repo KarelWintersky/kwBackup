@@ -1,3 +1,19 @@
+kwbackup (0.99.89) unstable; urgency=medium
+
+  * feat(config): only one target for incremental and vault for now
+
+    Multiple upstreams for incremental and vault are disabled until 1.0.0+:
+    both sections reject a targets list longer than one with
+    "multiple targets are not supported yet" (deferred when the section is
+    disabled, like other section checks). The full example uses a single INCR
+    target; README and configuration docs note the restriction, and a stale
+    TODO_VAULT.md reference is dropped.
+
+    tests: new e2e case for both sections plus disabled-section behaviour
+    (70 checks, 89/89 e2e).
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Sun, 20 Dec 2026 18:32:08 +0300
+
 kwbackup (0.99.88) unstable; urgency=medium
 
   * fix(conffile): comment out every field and drop the "shop" placeholders

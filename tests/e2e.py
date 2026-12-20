@@ -981,6 +981,48 @@ database:
         env.cleanup()
 
 
+def test_incremental_vault_single_target_only():
+    env = Env()
+    try:
+        inc = env.dir / "inc.yaml"
+        inc.write_text(f"""
+project: inc
+rclone: {{binary: {env.bin / "rclone"}}}
+upstreams: {{a: {{}}, b: {{}}}}
+incremental:
+  enabled: true
+  root: {env.dir}
+  snapshot: {env.dir / "data.snar"}
+  targets: ["a:/INCR", "b:/INCR"]
+  retention: {{keep: 2}}
+""", encoding="utf-8")
+        res = env.run("-c", inc, "--check", expect=2)
+        assert "config.incremental.targets: multiple targets are not supported yet" in res.stderr, res.stderr
+
+        vlt = env.dir / "vault.yaml"
+        vlt.write_text(f"""
+project: vlt
+rclone: {{binary: {env.bin / "rclone"}}}
+upstreams: {{a: {{}}, b: {{}}}}
+vault:
+  enabled: true
+  root: {env.dir}
+  state_dir: {env.dir / "state"}
+  exclude: ["state"]
+  targets: ["a:/VAULT", "b:/VAULT"]
+""", encoding="utf-8")
+        res = env.run("-c", vlt, "--check", expect=2)
+        assert "config.vault.targets: multiple targets are not supported yet" in res.stderr, res.stderr
+
+        # a disabled section must not break an ordinary run
+        vlt.write_text(vlt.read_text(encoding="utf-8").replace(
+            "enabled: true", "enabled: false"), encoding="utf-8")
+        res = env.run("-c", vlt, extra_env=None, expect=None)
+        assert res.returncode == 0, res.stderr
+    finally:
+        env.cleanup()
+
+
 def test_archive_sync_mirrors():
     env = Env()
     try:
@@ -2563,6 +2605,7 @@ TESTS = [test_database_retention, test_database_disabled, test_storage_sync, tes
          test_documented_examples_validate, test_defaults_file_layer,
          test_builtin_defaults_only, test_build_version_and_shebang,
          test_mode_copy_in_config, test_mode_sync_rejected_in_config,
+         test_incremental_vault_single_target_only,
          test_archive_sync_mirrors, test_database_sync_mirrors,
          test_defaults_file_covers_builtins, test_no_action_does_nothing,
          test_no_actions_configured,

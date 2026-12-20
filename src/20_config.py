@@ -978,6 +978,9 @@ def load_config(path, env=None, defaults=None, strict=False):
         s3_options=_as_s3_options(inc.get("s3-custom-options"),
                                   "config.incremental.s3-custom-options", errors),
     )
+    if len(cfg.incremental.targets) > 1:
+        errors.append("config.incremental.targets: multiple targets are not "
+                      "supported yet")
     errors.deferred = False
     if cfg.incremental.enabled:
         if not cfg.incremental.root:
@@ -1070,6 +1073,9 @@ def load_config(path, env=None, defaults=None, strict=False):
         before=_as_list(vlt.get("before"), "config.vault.before", errors),
         after=_as_list(vlt.get("after"), "config.vault.after", errors),
     )
+    if len(cfg.vault.targets) > 1:
+        errors.append("config.vault.targets: multiple targets are not "
+                      "supported yet")
     if cfg.vault.enabled:
         if not cfg.vault.root:
             errors.append("config.vault.root: required when vault.enabled is true")

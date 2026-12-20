@@ -3,6 +3,17 @@
 Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 версии — [Semantic Versioning](https://semver.org/lang/ru/).
 
+## [0.99.89] — 2026-12-20
+
+### Changed
+
+- `incremental` и `vault`: временно поддерживается только один `target`.
+  Конфиг с несколькими targets отклоняется валидатором
+  (`config.<section>.targets: multiple targets are not supported yet`);
+  в выключенной секции это отложенная ошибка, как у остальных проверок.
+  `examples/full.yaml`, README и `docs/configuration.md` приведены к одному
+  target.
+
 ## [0.99.88] — 2026-12-20
 
 ### Fixed

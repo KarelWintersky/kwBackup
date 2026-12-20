@@ -218,8 +218,8 @@ incremental:
   exclude: ["*/cache/*"]
   initial_day: 1          # 1..28: с этого дня начинается новая цепочка
   snapshot: /var/lib/kwbackup/data.snar   # обязателен при enabled: true
+  # Пока поддерживается только один target (как и у vault)
   targets:
     - s3a:/INCR
-    - s3b:/INCR
   retention: {keep: 3}    # цепочки (месяцы), не файлы
   restore: {enabled: true}  # false = --restore --incremental требует --force

@@ -165,7 +165,7 @@ BUILTIN_DEFAULTS              встроенные (src/05_builtin_defaults.py)
 | `restore.order` | enum | `desc` | `asc` \| `desc` — порядок слоёв |
 | `restore.priority` | list | `[]` | порядок каталогов внутри слоя |
 | `restore.chown` | bool | `false` | выставлять uid/gid из манифеста |
-| `targets` | list | обяз. при `enabled` | `upstream:path` |
+| `targets` | list | обяз. при `enabled` | `upstream:path`; пока только один target |
 | `before` / `after` | list | `[]` | хуки задачи |
 
 ### Слои
@@ -243,8 +243,12 @@ vault:
 * `type: rsync` — `host: user@host`, `ssh_options`, только через SSH;
   `bwlimit` переводится в КБ/с.
 
-`local` пока не реализован (см. `TODO_VAULT.md`). Для `rsync` каталог
-назначения создаётся через `ssh mkdir -p`.
+`local` пока не реализован. Для `rsync` каталог назначения создаётся через
+`ssh mkdir -p`.
+
+Сейчас поддерживается **только один `target`**: несколько апстримов у vault
+(как и у `incremental`) временно отключены — конфиг с двумя targets
+отклоняется валидатором.
 
 ## `notify`
 
@@ -707,7 +711,7 @@ storage:
 | `root` | str | обяз. при `enabled` | каталог-источник |
 | `include` | list | `["*"]` | маски относительно `root` |
 | `exclude` | list | `[]` | маски tar |
-| `targets` | list | обяз. при `enabled` | `upstream:path` |
+| `targets` | list | обяз. при `enabled` | `upstream:path`; пока только один target |
 | `initial_day` | int | `1` | день месяца (1..28), с которого начинается цепочка |
 | `snapshot` | str | обяз. при `enabled` | файл состояния GNU tar |
 | `retention` | map | обяз. при `enabled` | `{keep: 3}` (цепочки) или `{max_age: 180d}` |
@@ -725,6 +729,9 @@ storage:
 а восстановление возьмёт самый новый `full_*` и инкременты после него.
 
 Ротация удаляет цепочку целиком (все её файлы), никогда отдельный инкремент.
+
+Сейчас поддерживается только один `target` (как и у `vault`): несколько
+апстримов временно отключены, конфиг с двумя targets отклоняется валидатором.
 
 ## `restore`
 
