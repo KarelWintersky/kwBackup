@@ -1,3 +1,24 @@
+kwbackup (0.99.100) unstable; urgency=medium
+
+  * release: 0.99.100
+
+    Milestone after the 1.0.0 readiness audit. The data-loss scenarios and
+    misleading green checks found on 0.99.84 are fixed in 0.99.89..0.99.98:
+    single-target limit for incremental and vault, snapshot rollback after a
+    failed upload, incremental restore selection and isolation, prefix
+    ownership, SQLite readonly dumps, vault scan/journal errors, storage dest
+    conflicts and allow_empty, recursive storage verification, per-target
+    verify report, locks before hooks, masked dry-run keys, packaging fixes.
+
+    Intentionally left as decided: vault sha256 verification and middle
+    incremental layers in --verify, S3 keys in ERROR/debug logs, multiple
+    targets for incremental and vault. TODO.md lists the open items and reflects
+    the single-target restriction.
+
+    tests: selftest ok, 112/112 e2e.
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Sun, 20 Dec 2026 20:05:42 +0300
+
 kwbackup (0.99.98) unstable; urgency=medium
 
   * chore: packaging and docs follow the audit
