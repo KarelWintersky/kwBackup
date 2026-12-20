@@ -778,7 +778,7 @@ storage:
   targets: ["fake:/ST"]
 """)
         res = env.run("-c", env.config, "-s", expect=1)
-        assert "is empty" in res.stderr and "allow_empty" in res.stderr, res.stderr
+        assert "no files" in res.stderr and "allow_empty" in res.stderr, res.stderr
         assert (cloud / "old.txt").exists(), "the remote must not be touched"
     finally:
         env.cleanup()
@@ -1385,6 +1385,170 @@ def test_snapshot_keeps_existing_parent_mode():
         _incremental_config(env, root, shared / "data.snar")
         env.run("-c", env.config, "-i")
         assert stat.S_IMODE(shared.stat().st_mode) == 0o755, oct(shared.stat().st_mode)
+    finally:
+        env.cleanup()
+
+
+def test_sqlite_missing_file_refused():
+    env = Env()
+    try:
+        db = env.dir / "missing.db"
+        env.base_config(extra=f"""
+database:
+  enabled: true
+  type: sqlite
+  host: {db}
+  targets: ["fake:/DB"]
+  databases: [shop]
+  retention: {{daily: {{keep: 1}}}}
+""")
+        res = env.run("-c", env.config, "--check", expect=1)
+        assert "sqlite database not found" in res.stderr, res.stderr
+        res = env.run("-c", env.config, "-d", expect=1)
+        assert "sqlite database not found" in res.stderr, res.stderr
+        assert not db.exists(), "a missing sqlite database must not be created"
+    finally:
+        env.cleanup()
+
+
+def test_vault_unreadable_dir_aborts_layer():
+    if os.geteuid() == 0:
+        return            # chmod 000 does not stop root
+    env = Env()
+    try:
+        root, _ = _vault_setup(env)
+        (root / "sub").mkdir()
+        (root / "sub" / "protected").write_text("secret", encoding="utf-8")
+        env.run("-c", env.config, "--vault", "--full")
+        base = env.cloud / "V"
+        before = len(_vault_layer_paths(base))
+        (root / "sub").chmod(0o000)
+        try:
+            res = env.run("-c", env.config, "--vault", "--reconcile", expect=1)
+            assert "cannot read" in res.stderr, res.stderr
+        finally:
+            (root / "sub").chmod(0o755)
+        assert len(_vault_layer_paths(base)) == before, _vault_layer_paths(base)
+        out = env.dir / "restore"
+        env.run("-c", env.config, "--restore", "--vault", "--to", out)
+        assert (out / "sub" / "protected").read_text() == "secret", list(out.rglob("*"))
+    finally:
+        env.cleanup()
+
+
+def test_incremental_restore_requires_private_empty_dir():
+    env = Env()
+    try:
+        root = env.dir / "data"
+        root.mkdir()
+        (root / "a.txt").write_text("a")
+        snap = env.dir / "state" / "data.snar"
+        _incremental_config(env, root, snap)
+        env.run("-c", env.config, "-i")
+
+        out = env.dir / "restored"
+        out.mkdir()
+        (out / "foreign.txt").write_text("keep")
+        res = env.run("-c", env.config, "--restore", "-i", "--to", out, expect=1)
+        assert "empty" in res.stderr, res.stderr
+        assert (out / "foreign.txt").read_text() == "keep"
+
+        res = env.run("-c", env.config, "--restore", "-i", "-a",
+                      "--to", env.dir / "newout", expect=1)
+        assert "must run alone" in res.stderr, res.stderr
+    finally:
+        env.cleanup()
+
+
+def test_storage_sync_rejects_overlapping_dest():
+    env = Env()
+    try:
+        a = env.dir / "a" / "uploads"
+        b = env.dir / "b" / "uploads"
+        a.mkdir(parents=True)
+        b.mkdir(parents=True)
+        (a / "one.txt").write_text("1")
+        (b / "two.txt").write_text("2")
+        template = f"""project: ov
+rclone: {{binary: {env.bin / "rclone"}}}
+upstreams: {{fake: {{}}}}
+storage:
+  enabled: true
+  mode: sync
+  targets: ["fake:/S"]
+  sources: [{a}, {b}]
+"""
+        env.write_config(template)
+        res = env.run("-c", env.config, "--check", expect=2)
+        assert "overlapping dest" in res.stderr, res.stderr
+
+        env.write_config(template.replace("mode: sync", "mode: copy"))
+        res = env.run("-c", env.config, "--check")
+        assert "overlapping dest" in res.stdout, res.stdout
+        res = env.run("-c", env.config, "-s", "-m", "sync", expect=1)
+        assert "overlapping dest" in res.stderr, res.stderr
+    finally:
+        env.cleanup()
+
+
+def test_storage_sync_empty_subdir_refused():
+    env = Env()
+    try:
+        src = env.dir / "uploads"
+        (src / "empty_sub").mkdir(parents=True)
+        cloud_dir = env.cloud / "S" / "uploads"
+        cloud_dir.mkdir(parents=True)
+        (cloud_dir / "old.txt").write_text("old")
+        env.base_config(extra=f"""
+storage:
+  enabled: true
+  mode: sync
+  targets: ["fake:/S"]
+  sources: [{src}]
+""")
+        res = env.run("-c", env.config, "-s", expect=1)
+        assert "no files" in res.stderr, res.stderr
+        assert (cloud_dir / "old.txt").exists(), "the cloud copy must stay"
+    finally:
+        env.cleanup()
+
+
+def test_incremental_at_respects_initial_day():
+    env = Env()
+    try:
+        today = dt.date.today()
+        shifted = today.day < 28
+        initial = today.day + 1 if shifted else 1
+        root = env.dir / "data"
+        root.mkdir()
+        (root / "a.txt").write_text("dec")
+        snap = env.dir / "state" / "data.snar"
+        env.write_config(f"""
+project: inc
+log: {{level: warning}}
+runtime: {{temp_dir: {env.tmp}}}
+rclone: {{binary: {env.bin / "rclone"}}}
+upstreams: {{fake: {{}}}}
+incremental:
+  enabled: true
+  name: data
+  root: {root}
+  initial_day: {initial}
+  snapshot: {snap}
+  targets: ["fake:/INCR"]
+  retention: {{keep: 3}}
+""")
+        env.run("-c", env.config, "-i")
+        time.sleep(1.1)
+        (root / "a.txt").write_text("nov")
+        env.run("-c", env.config, "-i")
+        out = env.dir / "restored"
+        env.run("-c", env.config, "--restore", "-i",
+                "--at", today.isoformat(), "--to", out)
+        if shifted:
+            assert (out / "a.txt").read_text() == "nov", (out / "a.txt").read_text()
+        else:
+            assert (out / "a.txt").exists()
     finally:
         env.cleanup()
 
@@ -2863,6 +3027,12 @@ TESTS = [test_database_retention, test_database_disabled, test_storage_sync, tes
          test_unknown_key_is_a_warning,
          test_archive_dash_filename_is_not_an_option,
          test_snapshot_keeps_existing_parent_mode,
+         test_sqlite_missing_file_refused,
+         test_vault_unreadable_dir_aborts_layer,
+         test_incremental_restore_requires_private_empty_dir,
+         test_storage_sync_rejects_overlapping_dest,
+         test_storage_sync_empty_subdir_refused,
+         test_incremental_at_respects_initial_day,
          test_s3_custom_options]
 
 

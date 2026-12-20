@@ -1,3 +1,29 @@
+kwbackup (0.99.95) unstable; urgency=medium
+
+  * fix: close the audit data-loss cases
+
+    Batch 5 of the audit:
+
+    * SQLite: preflight requires an existing readable file and refuses otherwise;
+      dump_command uses `sqlite3 -readonly`, so a missing database is never
+      created empty and rotated over the last good dump.
+    * Vault: vault_scan raises ActionFailed on read errors instead of returning a
+      partial listing that diff_scan turned into DELETED entries; an unreadable
+      journal raises instead of being committed as empty and renamed .done.
+    * Incremental restore owns --to: it must run alone (no other section in the
+      same invocation) and the directory must be absent or empty, since GNU tar
+      removes files not present in the chain.
+    * Storage: overlapping/nested dest directories are a config error and a
+      runtime error for sync (warning for copy); allow_empty now checks for files
+      recursively; --update is removed so a changed file with an older mtime is
+      updated.
+    * Incremental --at YYYY-MM-DD maps the date to its chain month using
+      initial_day (10 Dec with initial_day=25 belongs to the November chain).
+
+    tests: selftest + 7 new e2e cases, 101/101 e2e.
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Sun, 20 Dec 2026 19:50:12 +0300
+
 kwbackup (0.99.94) unstable; urgency=medium
 
   * fix(makefile): avoid unbalanced parens in the version fallback

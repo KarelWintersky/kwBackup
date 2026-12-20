@@ -116,7 +116,12 @@ def vault_excluded(path, patterns):
 
 
 def vault_scan(root, warnings, exclude=()):
-    """relative path -> os.stat_result for regular files (symlinks skipped)."""
+    """relative path -> os.stat_result for regular files (symlinks skipped).
+
+    A file disappearing during the walk is ignored (it was really absent at
+    that moment); any other read error aborts the scan: an incomplete listing
+    must never be turned into DELETED entries by the caller.
+    """
     root = Path(root)
     entries, links = {}, 0
     stack = [root]
@@ -127,22 +132,37 @@ def vault_scan(root, warnings, exclude=()):
                 for item in items:
                     rel = str(Path(item.path).relative_to(root))
                     try:
-                        if item.is_dir(follow_symlinks=False):
+                        try:
+                            is_dir = item.is_dir(follow_symlinks=False)
+                        except FileNotFoundError:
+                            continue
+                        if is_dir:
                             if not vault_excluded(rel, exclude):
                                 stack.append(Path(item.path))
-                        elif item.is_file(follow_symlinks=False):
+                            continue
+                        try:
+                            is_file = item.is_file(follow_symlinks=False)
+                        except FileNotFoundError:
+                            continue
+                        if is_file:
                             if not vault_excluded(rel, exclude):
                                 entries[rel] = item.stat(follow_symlinks=False)
                         elif item.is_symlink() and not vault_excluded(rel, exclude):
                             links += 1
+                    except FileNotFoundError:
+                        continue
                     except OSError as exc:
-                        warnings.append(f"{item.path}: {exc.strerror or exc}")
+                        raise ActionFailed(
+                            f"vault: cannot read {item.path}: "
+                            f"{exc.strerror or exc}") from None
+        except FileNotFoundError:
+            continue
         except OSError as exc:
-            warnings.append(f"{current}: {exc.strerror or exc}")
+            raise ActionFailed(f"vault: cannot read {current}: "
+                               f"{exc.strerror or exc}") from None
     if links:
         warnings.append(f"vault: {links} symlink(s) skipped (only regular files)")
     return entries
-
 
 def _vault_changed(index, path, st):
     row = index.get(path)
@@ -185,8 +205,8 @@ def vault_changes_from_events(cfg, events, index, warnings):
                 deleted.append({"path": path, "size": row[0]})
             continue
         except OSError as exc:
-            warnings.append(f"{path}: {exc.strerror or exc}")
-            continue
+            raise ActionFailed(f"vault: cannot stat {path}: "
+                               f"{exc.strerror or exc}") from None
         if not stat.S_ISREG(st.st_mode):
             continue
         if _vault_changed(index, path, st):

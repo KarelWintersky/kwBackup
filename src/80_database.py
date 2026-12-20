@@ -6,7 +6,9 @@ def dump_command(cfg, dbname, binary=None):
     db = cfg.database
     kind = db.type
     if kind == "sqlite":
-        return [binary or "sqlite3", db.host, ".dump"]
+        # -readonly: a missing database must fail instead of being created
+        # empty and rotated over the last good dump
+        return [binary or "sqlite3", "-readonly", db.host, ".dump"]
     if kind in ("mysql", "mariadb"):
         exe = binary or ("mariadb-dump" if kind == "mariadb" else "mysqldump")
         cmd = [exe, "--single-transaction", "--quick", "--no-tablespaces",

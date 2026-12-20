@@ -408,6 +408,16 @@ notify:
           and posted.get("url", "").endswith("/sendMessage")
           and "token-123" in posted.get("url", ""), posted)
 
+    # incremental: chain month and sqlite readonly dump
+    check("chain month crossing",
+          chain_month(dt.date(2026, 12, 10), 25) == "2026-11"
+          and chain_month(dt.date(2026, 12, 25), 25) == "2026-12",
+          "initial_day chain logic is wrong")
+    sq_cfg = SimpleNamespace(database=DatabaseCfg(type="sqlite", host="/tmp/x.db"))
+    sqlite_cmd = dump_command(sq_cfg, "x")
+    check("sqlite dump readonly", sqlite_cmd[:2] == ["sqlite3", "-readonly"],
+          sqlite_cmd)
+
     # runner: private directories refuse symlinks/files and tighten mode
     with tempfile.TemporaryDirectory() as tmp:
         priv = ensure_private_dir(Path(tmp) / "priv")

@@ -71,6 +71,9 @@ def _incremental_plan(uploader, inc, target, at):
         chain = f"{match.group(1)}-{match.group(2)}"
         if match.group(3):
             limit = dt.datetime.strptime(f"{chain}-{match.group(3)}", "%Y-%m-%d")
+            # a run belongs to the chain opened on initial_day, which may be
+            # the previous calendar month
+            chain = chain_month(limit, inc.initial_day)
     if chain is None:
         chain = chains[-1]
     if chain not in chains:
@@ -126,6 +129,18 @@ def action_restore(cfg, args):
 
     ensure_temp_dir(cfg)
     dest_dir = Path(args.to)
+    if "incremental" in what:
+        if len(what) > 1:
+            raise ActionFailed(
+                "restore: incremental restore must run alone: GNU tar removes "
+                "files that are not in the chain, --to cannot be shared with "
+                + ", ".join(name for name in what if name != "incremental"))
+        if dest_dir.exists():
+            if not dest_dir.is_dir():
+                raise ActionFailed(f"restore: --to is not a directory: {args.to}")
+            if any(dest_dir.iterdir()):
+                raise ActionFailed(f"restore: incremental restore needs an empty "
+                                   f"--to directory: {args.to}")
     stats = {"files": 0, "bytes": 0}
 
     if "database" in what:

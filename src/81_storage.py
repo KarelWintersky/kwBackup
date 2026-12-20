@@ -18,19 +18,27 @@ def action_storage(cfg, args):
     mode = args.mode or st.mode
     if mode not in ("sync", "copy"):
         raise ActionFailed(f"storage: unsupported mode {mode!r}, expected sync or copy")
+    conflicts = storage_dest_conflicts(st.sources)
+    if conflicts:
+        pairs = "; ".join(f"{a or '.'} / {b or '.'}" for a, b in conflicts)
+        if mode == "sync":
+            raise ActionFailed(
+                f"storage: overlapping dest directories for sync: {pairs}; "
+                "give every source its own dest")
+        LOG.warning("storage: overlapping dest directories (%s); files mix together",
+                    pairs)
     if mode == "sync" and not st.allow_empty:
         for path, _dest in st.sources:
             source = Path(path)
             if not source.is_dir():
                 continue
             try:
-                with os.scandir(source) as entries:
-                    empty = next(entries, None) is None
+                has_files = any(files for _root, _dirs, files in os.walk(source))
             except OSError:
                 continue
-            if empty:
+            if not has_files:
                 raise ActionFailed(
-                    f"storage: source {path} is empty; refusing to sync, "
+                    f"storage: source {path} has no files; refusing to sync, "
                     f"set storage.allow_empty: true to override")
 
     stats = {"sources": 0, "remote_files": 0}
@@ -45,7 +53,7 @@ def action_storage(cfg, args):
                     sub = source_dest(path, dest)
                     remote_dir = target_join(target, sub)
                     LOG.info("storage: %s %s -> %s", mode, path, remote_dir)
-                    rclone.run(mode, "--copy-links", "--update", path, remote_dir,
+                    rclone.run(mode, "--copy-links", path, remote_dir,
                                banner=True)
                     files = rclone.lsf(remote_dir)
                     stats["sources"] += 1

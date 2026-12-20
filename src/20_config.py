@@ -571,6 +571,24 @@ def _parse_restore(value, path, errors, warnings, vault=False):
                       priority=priority, chown=chown)
 
 
+def storage_dest_path(path, dest):
+    if dest is not None:
+        return dest.strip("/")
+    return Path(str(path).rstrip("/")).name
+
+
+def storage_dest_conflicts(sources):
+    """[(a, b)] pairs of equal or nested dest directories in one task."""
+    dests = [storage_dest_path(path, dest) for path, dest in sources]
+    out = []
+    for i, a in enumerate(dests):
+        for b in dests[i + 1:]:
+            if (a == b or a == "" or b == ""
+                    or a.startswith(b + "/") or b.startswith(a + "/")):
+                out.append((a, b))
+    return out
+
+
 def _parse_notify(data, errors, warnings):
     """The notify section; None means notifications are entirely off."""
     raw = data.get("notify")
@@ -905,6 +923,15 @@ def load_config(path, env=None, defaults=None, strict=False):
         s3_options=_as_s3_options(st.get("s3-custom-options"),
                                   "config.storage.s3-custom-options", errors),
     )
+    conflicts = storage_dest_conflicts(cfg.storage.sources)
+    if conflicts:
+        pairs = "; ".join(f"{a or '.'} / {b or '.'}" for a, b in conflicts)
+        if st_mode == "sync":
+            errors.append(f"config.storage.sources: overlapping dest directories "
+                          f"for sync: {pairs}")
+        else:
+            warnings.append(f"config.storage.sources: overlapping dest directories "
+                            f"({pairs}); files mix together")
     errors.deferred = False
     if cfg.storage.enabled and (not cfg.storage.targets or not cfg.storage.sources):
         errors.append("config.storage: targets and sources are required when enabled")

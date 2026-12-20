@@ -72,8 +72,9 @@ def read_journal(path, warnings=None):
     try:
         text = path.read_text(encoding="utf-8", errors="replace")
     except OSError as exc:
-        note(f"{path.name}: {exc.strerror or exc}")
-        return []
+        # never treat an unreadable journal as "no changes": the caller
+        # would commit an empty layer and rename the file to .done
+        raise ActionFailed(f"journal {path}: {exc.strerror or exc}") from None
 
     lines = text.split("\n")
     if text and not text.endswith("\n"):
