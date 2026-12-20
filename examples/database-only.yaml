@@ -2,14 +2,15 @@
 # из /etc/kwbackup/defaults.yaml — см. debian/kwbackup.defaults.yaml.
 project: shop
 
-# Апстрим: имя = префикс в targets. Здесь ключи бакета (BEGET выдаёт их
-# на бакет), поэтому файл задачи держите с правами 0600.
+# Апстрим: имя = префикс в targets. Ключи бакета подставляются из
+# /etc/default/kwbackup (${S3_ACCESS_KEY} / ${S3_SECRET_KEY}); их можно
+# положить и прямо в rclone.conf (access_key_id / secret_access_key).
 upstreams:
   beget:
     config: /etc/kwbackup/rclone_beget.conf
     s3-custom-options:
-      s3-access-key-id: <ACCESS_KEY_BUCKET_SHOP>
-      s3-secret-access-key: <SECRET_KEY_BUCKET_SHOP>
+      s3-access-key-id: ${S3_ACCESS_KEY}
+      s3-secret-access-key: ${S3_SECRET_KEY}
       s3-no-check-bucket: true
 
 database:

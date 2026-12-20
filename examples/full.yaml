@@ -98,15 +98,15 @@ upstreams:
   s3a:
     config: /etc/kwbackup/rclone_s3a.conf
     s3-custom-options:
-      s3-access-key-id: ${RCLONE_KEY_ID}
-      s3-secret-access-key: ${RCLONE_SECRET}
+      s3-access-key-id: ${S3_ACCESS_KEY}
+      s3-secret-access-key: ${S3_SECRET_KEY}
       s3-no-check-bucket: true
   s3b:
     config: /etc/kwbackup/rclone_s3b.conf
     # можно и через переменные окружения rclone, если провайдер это умеет
     env:
-      AWS_ACCESS_KEY_ID: ${RCLONE_KEY_ID}
-      AWS_SECRET_ACCESS_KEY: ${RCLONE_SECRET}
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
 
 # ---------------------------------------------------------------- базы данных
 database:

@@ -94,7 +94,7 @@ retention:
   Если ключи доступа лучше держать в `rclone.conf` — `access_key_id` /
   `secret_access_key` в секции remote, для BEGET один remote на бакет, —
   удалите их из `args` и перенесите в `rclone.conf` (файл `0600`). Либо
-  замените литералы на `${BEGET_SHOP_KEY}` из `/etc/default/kwbackup`.
+  замените литералы на `${S3_ACCESS_KEY}` из `/etc/default/kwbackup`.
 
 ## Что проверить после миграции
 

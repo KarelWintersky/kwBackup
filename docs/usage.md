@@ -17,18 +17,21 @@ kwbackup --selftest
 sudo install -d -m 700 /etc/kwbackup /var/log/kwbackup
 # общие настройки хоста
 sudo install -m 644 debian/kwbackup.defaults.yaml /etc/kwbackup/defaults.yaml
-# задача: project, upstreams, targets, базы, ключи бакета
+# задача: project, upstreams, targets, базы
 sudo install -m 600 examples/database-only.yaml /etc/kwbackup/shop.yaml
-# секреты, которые передаются через окружение
+# секреты, которые передаются через окружение (шаблон: поля закомментированы)
 sudo install -m 600 debian/kwbackup.default /etc/default/kwbackup
 sudoedit /etc/default/kwbackup
 ```
 
 `/etc/kwbackup/defaults.yaml` ставится с правами `0644` (он идёт conffile в
-пакете), файлы задач с ключами держите `0600`: у BEGET
-ключи выдаются на бакет и передаются флагами rclone прямо в конфиге, так что
-файл задачи — это файл с секретами. Права `0600` — ваша ответственность:
-программа их не проверяет.
+пакете). `/etc/default/kwbackup` — шаблон: все поля закомментированы,
+раскомментируйте нужные (`MYSQL_PWD`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`) и
+впишите значения; файл держите `0600`. Примеры задач подставляют ключи
+бакета через `${S3_ACCESS_KEY}` / `${S3_SECRET_KEY}` (либо ключи можно
+положить прямо в `rclone.conf`), поэтому файл задачи секретов не содержит.
+Если всё же пишете ключи в задачу — `chmod 600`. Права программа не
+проверяет, это ваша ответственность.
 
 ## Порядок первого запуска
 
@@ -401,8 +404,8 @@ Cron не читает ни `/etc/default/kwbackup`, ни профиль обо�
 
 ```cron
 MYSQL_PWD=...
-BEGET_SHOP_KEY=...
-BEGET_SHOP_SECRET=...
+S3_ACCESS_KEY=...
+S3_SECRET_KEY=...
 
 30 3 * * * root /usr/local/bin/kwbackup -c /etc/kwbackup/shop.yaml --database
 ```

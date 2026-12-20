@@ -93,8 +93,8 @@ kwbackup --selftest
 ```
 
 Пакет ставит `/usr/bin/kwbackup`, conffile `/etc/kwbackup/defaults.yaml`,
-примеры в `/usr/share/doc/kwbackup/examples/` и стартовый файл секретов
-`/etc/default/kwbackup`.
+примеры в `/usr/share/doc/kwbackup/examples/` и шаблон файла секретов
+`/etc/default/kwbackup` (все поля в нём закомментированы).
 
 Из исходников:
 
@@ -190,12 +190,14 @@ archive:
 
 Пароли и ключи не стоит хранить в YAML: файл задачи попадает в резервные
 копии и репозитории. Штатное место — `/etc/default/kwbackup` с правами
-`0600`:
+`0600`. Пакет ставит шаблон, где все строки закомментированы;
+раскомментируйте нужные и впишите значения:
 
 ```ini
+# /etc/default/kwbackup
 MYSQL_PWD=...
-BEGET_SHOP_KEY=...
-BEGET_SHOP_SECRET=...
+S3_ACCESS_KEY=...
+S3_SECRET_KEY=...
 ```
 
 В конфиге на них ссылаются как `${ИМЯ}` — подстановка работает в любом
@@ -230,8 +232,8 @@ upstreams:
   beget:
     config: /etc/kwbackup/rclone_beget.conf
     s3-custom-options:
-      s3-access-key-id: ${BEGET_SHOP_KEY}
-      s3-secret-access-key: ${BEGET_SHOP_SECRET}
+      s3-access-key-id: ${S3_ACCESS_KEY}
+      s3-secret-access-key: ${S3_SECRET_KEY}
       s3-no-check-bucket: true
 
 database:

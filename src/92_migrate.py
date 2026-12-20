@@ -158,7 +158,7 @@ def build_yaml(old, project, source_path):
             add("    # !!! ключи доступа; BEGET выдаёт их на бакет, поэтому они")
             add("    #     идут флагами rclone. Держите файл с правами 0600 либо")
             add("    #     подставляйте из окружения:")
-            add('    #     "--s3-access-key-id=${BEGET_SHOP_KEY}"')
+            add('    #     "--s3-access-key-id=${S3_ACCESS_KEY}"')
 
     if _flag(old, "ENABLE_BACKUP_DATABASE"):
         db_type = _str(old, "DB_TYPE", "mysql").lower()

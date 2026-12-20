@@ -3,6 +3,20 @@
 Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 версии — [Semantic Versioning](https://semver.org/lang/ru/).
 
+## [0.99.88] — 2026-12-20
+
+### Fixed
+
+- `debian/kwbackup.default`: все присваивания закомментированы — шаблон
+  больше не подставляет `MYSQL_PWD=change-me` и ключи-заглушки при
+  `set -a; . /etc/default/kwbackup` (или `EnvironmentFile=`). Поля названы
+  нейтрально: `# MYSQL_PWD=...`, `# S3_ACCESS_KEY=...`, `# S3_SECRET_KEY=...`.
+- Во всех примерах, документации и выводе `migrate` переменные для ключей S3
+  переименованы в `S3_ACCESS_KEY` / `S3_SECRET_KEY` (было
+  `BEGET_SHOP_KEY`/`BEGET_SHOP_SECRET` и `RCLONE_KEY_ID`/`RCLONE_SECRET`).
+  Примеры `examples/*.yaml` подставляют `${S3_ACCESS_KEY}` /
+  `${S3_SECRET_KEY}` вместо литеральных заглушек `<ACCESS_KEY_BUCKET_*>`.
+
 ## [0.99.87] — 2026-12-20
 
 ### Changed

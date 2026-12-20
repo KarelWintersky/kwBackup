@@ -6,8 +6,8 @@ upstreams:
   beget:
     config: /etc/kwbackup/rclone_beget.conf
     s3-custom-options:
-      s3-access-key-id: <ACCESS_KEY_BUCKET_STORAGE>
-      s3-secret-access-key: <SECRET_KEY_BUCKET_STORAGE>
+      s3-access-key-id: ${S3_ACCESS_KEY}
+      s3-secret-access-key: ${S3_SECRET_KEY}
       s3-no-check-bucket: true
 
 vault:

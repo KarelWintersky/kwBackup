@@ -392,8 +392,8 @@ database:
 ```yaml
 rclone:
   args:
-    - "--s3-access-key-id=${BEGET_SHOP_KEY}"       # или литералом
-    - "--s3-secret-access-key=${BEGET_SHOP_SECRET}"
+    - "--s3-access-key-id=${S3_ACCESS_KEY}"       # или литералом
+    - "--s3-secret-access-key=${S3_SECRET_KEY}"
 ```
 
 * Ключи можно писать литералами (так их выдаёт провайдер) — тогда файл

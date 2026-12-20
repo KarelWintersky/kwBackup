@@ -692,7 +692,7 @@ def test_documented_examples_validate():
     """Every examples/*.yaml must pass --check."""
     env = Env()
     try:
-        secret_env = {"RCLONE_KEY_ID": "k", "RCLONE_SECRET": "s", "MYSQL_PWD": "p"}
+        secret_env = {"S3_ACCESS_KEY": "k", "S3_SECRET_KEY": "s", "MYSQL_PWD": "p"}
         files = [p for p in sorted((ROOT / "examples").glob("*.yaml"))
                  if p.name != "defaults.yaml"]   # defaults are not a task
         assert files, "no example configs found"

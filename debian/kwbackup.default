@@ -10,17 +10,19 @@
 #
 # Без `set -a` (или export) shell не передаст переменные дочернему процессу.
 #
-# Здесь только то, что можно передать через окружение: пароль БД, и, при
-# желании, ключи бакетов для подстановки в конфиг (${BEGET_SHOP_KEY}).
+# Все поля закомментированы: раскомментируйте нужные и впишите значения.
+# Здесь только то, что можно передать через окружение: пароль БД и ключи
+# бакета для подстановки в конфиг (${S3_ACCESS_KEY}, ${S3_SECRET_KEY}).
 # Значения подставляются в конфиг через ${ИМЯ}:
 #   rclone:
 #     s3-custom-options:
-#       s3-access-key-id: ${BEGET_SHOP_KEY}
-#       s3-secret-access-key: ${BEGET_SHOP_SECRET}
+#       s3-access-key-id: ${S3_ACCESS_KEY}
+#       s3-secret-access-key: ${S3_SECRET_KEY}
 # Альтернатива: ключи бакета можно положить прямо в rclone.conf — поля
 # access_key_id / secret_access_key в секции remote (у BEGET один remote
 # на бакет, имя секции = имя upstream). Тогда здесь нужны только пароли
 # БД, а файл задачи не содержит секретов и годится для публичного репо.
-MYSQL_PWD=change-me
-BEGET_SHOP_KEY=<ACCESS_KEY_BUCKET_SHOP>
-BEGET_SHOP_SECRET=<SECRET_KEY_BUCKET_SHOP>
+
+# MYSQL_PWD=...
+# S3_ACCESS_KEY=...
+# S3_SECRET_KEY=...

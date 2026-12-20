@@ -1,3 +1,23 @@
+kwbackup (0.99.88) unstable; urgency=medium
+
+  * fix(conffile): comment out every field and drop the "shop" placeholders
+
+    debian/kwbackup.default shipped active MYSQL_PWD=change-me and
+    BEGET_SHOP_KEY/SECRET placeholders, so sourcing /etc/default/kwbackup (or
+    systemd EnvironmentFile=) injected a fake DB password and bogus keys. All
+    fields are commented out now and named neutrally: MYSQL_PWD, S3_ACCESS_KEY,
+    S3_SECRET_KEY.
+
+    The same neutral names replace BEGET_SHOP_KEY/BEGET_SHOP_SECRET in README,
+    docs and migrate output, and RCLONE_KEY_ID/RCLONE_SECRET in examples/full.yaml.
+    All examples/*.yaml reference ${S3_ACCESS_KEY}/${S3_SECRET_KEY} instead of
+    literal <ACCESS_KEY_BUCKET_*> placeholders, so a copied example has no fake
+    keys. Tests set the new environment names.
+
+    tests: 70 checks, 88/88 e2e.
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Sun, 20 Dec 2026 18:16:22 +0300
+
 kwbackup (0.99.87) unstable; urgency=medium
 
   * docs: describe what kwBackup does not cover; refresh package description
