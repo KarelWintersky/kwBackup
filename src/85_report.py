@@ -363,7 +363,13 @@ def action_verify(cfg, args):
                     continue
                 fulls = sorted(group["full"], key=lambda f: f.ts or dt.datetime.min)
                 incs = sorted(group["inc"], key=lambda f: f.ts or dt.datetime.min)
-                for rf in [fulls[-1]] + ([incs[-1]] if incs else []):
+                if args.all:
+                    # every stored layer of the chain, including middle increments
+                    targets = sorted(group["full"] + group["inc"],
+                                     key=lambda f: f.ts or dt.datetime.min)
+                else:
+                    targets = [fulls[-1]] + ([incs[-1]] if incs else [])
+                for rf in targets:
                     label = f"{remote_dir}/{rf.name}"
                     LOG.info("verifying %s (%s)", label, fmt_bytes(rf.size))
                     report(label, _verify_one(uploader, remote_dir, rf,

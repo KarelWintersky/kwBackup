@@ -1956,6 +1956,36 @@ def test_vault_checksum_verify_and_restore():
         env.cleanup()
 
 
+def test_verify_all_checks_middle_increment():
+    env = Env()
+    try:
+        root = env.dir / "data"
+        root.mkdir()
+        (root / "a.txt").write_text("a")
+        snap = env.dir / "state" / "data.snar"
+        _incremental_config(env, root, snap)
+        env.run("-c", env.config, "-i")
+        time.sleep(1.1)
+        (root / "b.txt").write_text("b")
+        env.run("-c", env.config, "-i")
+        time.sleep(1.1)
+        (root / "c.txt").write_text("c")
+        env.run("-c", env.config, "-i")
+        incs = sorted((env.cloud / "INCR").glob("data_*_inc_*.tar"))
+        assert len(incs) == 2, incs
+        middle = incs[0]
+        raw = middle.read_bytes()
+        assert len(raw) > 600
+        middle.write_bytes(b"\xff" * 512 + raw[512:])
+
+        res = env.run("-c", env.config, "--verify")
+        assert "✓" in res.stdout, res.stdout
+        res = env.run("-c", env.config, "--verify", "--all", expect=5)
+        assert middle.name in res.stdout and "✗" in res.stdout, res.stdout
+    finally:
+        env.cleanup()
+
+
 def test_unknown_key_is_a_warning():
     """A leftover key must not stop a backup; it is reported and ignored."""
     env = Env()
@@ -3456,6 +3486,7 @@ TESTS = [test_database_retention, test_database_disabled, test_storage_sync, tes
          test_password_env_is_unknown_key,
          test_no_password_falls_back_to_client_config,
          test_vault_checksum_verify_and_restore,
+         test_verify_all_checks_middle_increment,
          test_s3_custom_options]
 
 

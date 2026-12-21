@@ -551,7 +551,7 @@ STORAGE  ->  beget:/STORAGE  (sync)
 
 ```bash
 kwbackup --config shop.yaml --verify          # по последней копии каждого класса
-kwbackup --config shop.yaml --verify --all    # по всем копиям (долго и дорого)
+kwbackup --config shop.yaml --verify --all    # по всем копиям, включая средние инкременты (долго и дорого)
 ```
 
 Что проверяется: файл скачивается, размер совпадает с размером в облаке,

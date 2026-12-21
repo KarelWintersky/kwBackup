@@ -1,3 +1,19 @@
+kwbackup (0.99.104) unstable; urgency=medium
+
+  * fix(verify): --verify --all checks every increment in the chain
+
+    The incremental branch verified only the newest full and the newest
+    increment of each chain even with --all, so a corrupted middle layer went
+    unnoticed until restore. With --all it now verifies every stored full and
+    increment of every chain, ordered by timestamp; without --all the previous
+    behaviour stays (latest chain, newest full + last increment).
+
+    tests: e2e corrupts the middle increment of a three-layer chain and expects
+    plain --verify to pass and --verify --all to fail with code 5 and the file
+    name; docs and TODO updated. 120/120 e2e, selftest ok.
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Mon, 21 Dec 2026 23:49:24 +0300
+
 kwbackup (0.99.103) unstable; urgency=medium
 
   * feat(vault): verify and check sha256 of volume contents
