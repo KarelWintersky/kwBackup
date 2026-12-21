@@ -26,8 +26,8 @@ sudoedit /etc/default/kwbackup
 
 `/etc/kwbackup/defaults.yaml` ставится с правами `0644` (он идёт conffile в
 пакете). `/etc/default/kwbackup` — шаблон: все поля закомментированы,
-раскомментируйте нужные (`MYSQL_PWD`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`) и
-впишите значения; файл держите `0600`. Примеры задач подставляют ключи
+раскомментируйте нужные (`MYSQL_PASSWORD`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`) и
+впишите значения; файл держите `0600`. `kwbackup` читает его при старте сам. Примеры задач подставляют ключи
 бакета через `${S3_ACCESS_KEY}` / `${S3_SECRET_KEY}` (либо ключи можно
 положить прямо в `rclone.conf`), поэтому файл задачи секретов не содержит.
 Если всё же пишете ключи в задачу — `chmod 600`. Права программа не
@@ -37,7 +37,6 @@ sudoedit /etc/default/kwbackup
 
 ```bash
 sudo -s
-set -a; . /etc/default/kwbackup; set +a
 kwbackup --config /etc/kwbackup/shop.yaml --check
 kwbackup --config /etc/kwbackup/shop.yaml --database --dry-run
 kwbackup --config /etc/kwbackup/shop.yaml --database
@@ -45,10 +44,11 @@ kwbackup --config /etc/kwbackup/shop.yaml --list
 kwbackup --config /etc/kwbackup/shop.yaml --verify
 ```
 
-Секреты должны быть в окружении процесса: их загружает `EnvironmentFile=`
-в systemd, `set -a; . /etc/default/kwbackup; set +a` в cron, либо строка выше в
-интерактивной сессии. `sudo` по умолчанию окружение не передаёт — если
-идёте через `sudo -E`, переменные должны быть экспортированы заранее.
+`kwbackup` сам читает `/etc/default/kwbackup` при старте (путь меняется
+`--env-file FILE`), поэтому `set -a; . /etc/default/kwbackup` не обязателен.
+Переменные, уже заданные в окружении процесса (systemd `EnvironmentFile=`,
+shell), имеют приоритет. `sudo` окружение не передаёт, но файл по умолчанию
+читается и без этого; для переменных из шелла есть `sudo -E`.
 
 `--check` — единственный режим, который валидирует и **выключенные** секции
 (`enabled: false`). Обычный запуск их только разбирает: проблемы видны в списке
@@ -176,8 +176,7 @@ storage:
 Раз в месяц имеет смысл прогнать зеркало, чтобы убрать удалённое локально:
 
 ```cron
-30 4 1 * * root set -a; . /etc/default/kwbackup; set +a; \
-    /usr/bin/kwbackup -c /etc/kwbackup/shop.yaml --storage -m sync
+30 4 1 * * root /usr/bin/kwbackup -c /etc/kwbackup/shop.yaml --storage -m sync
 ```
 
 `-m/--mode` глобальный для запуска: `-m sync` вместе с `--database --archive`
@@ -383,51 +382,38 @@ sudo install -m 644 examples/cron/kwbackup /etc/cron.d/kwbackup
 в имени; в системном crontab между расписанием и командой стоит имя
 пользователя (`root`), в `crontab -e` его нет.
 
-Cron не читает ни `/etc/default/kwbackup`, ни профиль оболочки: окружение
-задания — это только `PATH`, `SHELL`, `HOME` и переменные, объявленные в
-самом crontab. Поэтому секреты (`${ENV}` в конфиге, `password_env`)
-подхватываются явно.
-
-**Явно в строке задания (рекомендуется):**
+Cron не читает `/etc/default/kwbackup` сам, но `kwbackup` читает его при
+старте, поэтому задание может быть просто командой:
 
 ```cron
-30 3 * * * root set -a; . /etc/default/kwbackup; set +a; /usr/bin/kwbackup -c /etc/kwbackup/shop.yaml --database
+30 3 * * * root /usr/bin/kwbackup -c /etc/kwbackup/shop.yaml --database
 ```
 
-`set -a` обязателен: без него присваивания из файла станут переменными
-оболочки и не попадут в окружение `kwbackup`. Файл `/etc/default/kwbackup`
-написан простыми `КЛЮЧ=значение` без `export`, поэтому его понимают и `sh`
-(cron запускает задания через `/bin/sh`), и `bash`, и systemd. Строка
-подходит и для `/etc/cron.d`, и для `crontab -e`, и для ручной проверки.
-
-**Переменные в самом crontab:**
+Переменные можно объявить и в самом crontab — они попадут в окружение задания
+и будут иметь приоритет над файлом:
 
 ```cron
-MYSQL_PWD=...
+MYSQL_PASSWORD=...
 S3_ACCESS_KEY=...
 S3_SECRET_KEY=...
 
 30 3 * * * root /usr/bin/kwbackup -c /etc/kwbackup/shop.yaml --database
 ```
 
-Cron выставляет такие переменные всем заданиям файла. Это вариант для
-`/etc/cron.d/kwbackup` с правами `0600`: при `0644` ключи увидит любой
-пользователь. В crontab нет оболочки — `$VAR` не раскрываются, подстановок
-нет, а кавычки и `%` в разных реализациях cron обрабатываются по-разному,
-поэтому значения со спецсимволами надёжнее держать в `/etc/default/kwbackup`.
-В самой строке задания `%` тоже особенный символ (перевод строки) — если он
-там нужен, экранируйте: `\%`.
+Это вариант для `/etc/cron.d/kwbackup` с правами `0600`: при `0644` значения
+увидит любой пользователь. В crontab нет оболочки — `$VAR` не раскрываются,
+а кавычки и `%` в разных реализациях cron обрабатываются по-разному, поэтому
+секреты со спецсимволами надёжнее держать в `/etc/default/kwbackup`. В самой
+строке задания `%` — перевод строки, экранируйте: `\%`.
 
-**Проверка перед боем** — тот же `/bin/sh`, что и у cron:
+Другой путь к файлу окружения: `kwbackup --env-file /path/to/file ...`.
+Совместимый ручной способ `set -a; . /etc/default/kwbackup; set +a; kwbackup`
+тоже работает: переменные оказываются в окружении и файл их не перекрывает.
 
-```bash
-sh -c 'set -a; . /etc/default/kwbackup; set +a; kwbackup -c /etc/kwbackup/shop.yaml --check'
-```
-
-Если задание падает с `environment variable X is not set`, проверьте по
-порядку: выполнено ли `set -a`; объявлена ли переменная в
-`/etc/default/kwbackup`; доступен ли этот файл пользователю задания (он
-`0600`, владелец root — значит, и задание должно идти от root).
+Если запуск падает с `environment variable X is not set`, проверьте:
+объявлена ли переменная в `/etc/default/kwbackup` (или в окружении задания),
+не опечатка ли в `${X}` / `password`, и доступен ли файл пользователю задания
+(он `0600`, владелец root — задание должно идти от root).
 
 ## Подробность вывода
 
@@ -663,7 +649,7 @@ kwbackup --config uploads.yaml --restore --storage --to /srv/restore
 | Симптом | Причина | Что делать |
 |---|---|---|
 | предупреждение `unknown key, ignored` | опечатка или лишний ключ | ключ проигнорирован, запуск продолжается; сверить с `docs/configuration.md` |
-| код 2, `environment variable X is not set` | переменная не попала в окружение процесса | `EnvironmentFile=` в systemd; `set -a; . /etc/default/kwbackup; set +a` в cron; `sudo -E` |
+| код 2, `environment variable X is not set` | переменной с таким именем нет ни в окружении, ни в `/etc/default/kwbackup` | проверить `${X}`/`password` и файл `/etc/default/kwbackup`; для systemd — `EnvironmentFile=` |
 | код 2, `defaults file not found` | указан несуществующий `--defaults` | поправить путь |
 | конфиг «дополняется» не тем, что вы ждёте | сработал `/etc/kwbackup/defaults.yaml` | смотреть строку `defaults:` в `--check` |
 | код 2, `at least one class must be configured` | пустой `retention` | включить класс |
@@ -688,7 +674,8 @@ kwbackup --config uploads.yaml --restore --storage --to /srv/restore
   `--s3-access-key-id` / `--s3-secret-access-key` в `s3-custom-options`
   или `rclone.args` — литералами или через `${ENV}` из
   `/etc/default/kwbackup`. Флаги перекрывают значения из `rclone.conf`.
-  Пароли БД — через `password_env`.
+  Пароли БД — `password: ${MYSQL_PASSWORD}` (значение из окружения или
+  `/etc/default/kwbackup`) либо штатные `~/.my.cnf` / `~/.pgpass`.
 * Публичный репозиторий: файл задачи без секретов — ключи в `rclone.conf`
   или `${ENV}`, а приватные файлы (`rclone.conf`, `/etc/default/kwbackup`,
   `defaults.yaml` с ключами) остаются на хосте с правами `0600`.

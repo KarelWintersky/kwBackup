@@ -12,8 +12,6 @@ def preflight_problems(cfg, actions):
         wanted.append(_dump_binary(db))
         if db.compressor != "none":
             wanted.append(db.compressor)
-        if db.password_env and db.password_env not in os.environ:
-            problems.append(f"environment variable {db.password_env} is not set")
         if db.type == "sqlite":
             host = Path(db.host or "")
             if not host.is_file():

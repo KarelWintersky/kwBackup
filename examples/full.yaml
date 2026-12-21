@@ -115,8 +115,10 @@ database:
   host: localhost         # для sqlite — путь к файлу .db
   port: 3306              # необязательно; по умолчанию как в клиенте
   user: backup            # mysql: --user, postgres: --username
-  password_env: MYSQL_PWD # имя переменной окружения с паролем;
-                          # для postgres значение же копируется в PGPASSWORD
+  # password: ${MYSQL_PASSWORD}  # пароль из окружения (/etc/default/kwbackup);
+  #                       # для postgres значение же копируется в PGPASSWORD;
+  #                       # без ключа — ~/.my.cnf / ~/.pgpass
+  # Литеральный пароль допустим, но --check предупредит о небезопасности.
   args:                   # ДОПОЛНИТЕЛЬНЫЕ опции к дефолтным (не замена)
     - --skip-extended-insert
   # дефолты добавляются всегда:

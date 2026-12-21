@@ -3,6 +3,38 @@
 Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 версии — [Semantic Versioning](https://semver.org/lang/ru/).
 
+## [0.99.102] — 2026-12-21
+
+### Added
+
+- `kwbackup` сам читает `/etc/default/kwbackup` при старте (простой
+  `КЛЮЧ=значение`, комментарии, кавычки, `export`); путь меняется
+  `--env-file FILE`, пустая строка отключает чтение. Переменные, уже заданные
+  в окружении (systemd `EnvironmentFile=`, cron, shell), имеют приоритет.
+- `database.password`: пароль или `${MYSQL_PASSWORD}` (подставляется из
+  окружения/`/etc/default/kwbackup`); значение уходит в `MYSQL_PWD`
+  (`PGPASSWORD` для postgres). Без ключа клиент берёт `~/.my.cnf`/`~/.pgpass`.
+  Литеральный пароль допустим, но `--check` и запуск предупреждают о
+  небезопасности (само значение не выводится).
+
+### Removed
+
+- `database.password_env` — в старом конфиге даёт предупреждение
+  `unknown key, ignored`; замена — `password: ${ENV_NAME}` или убрать ключ
+  (тогда работает `~/.my.cnf`/`~/.pgpass`).
+
+### Changed
+
+- `debian/kwbackup.defaults.yaml`: убраны активные `password_env: MYSQL_PWD`
+  и `user: backup`; `type` приведён к встроенному `mysql`; пример
+  `password: ${MYSQL_PASSWORD}` закомментирован.
+- `debian/kwbackup.default`: в шапке сказано, что файл читается автоматически;
+  примеры переменных — `MYSQL_PASSWORD`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`.
+- README, `docs/configuration.md`, `docs/usage.md`, `docs/migration.md`,
+  `examples/`: переведены с `password_env` на `password: ${MYSQL_PASSWORD}`;
+  описание cron/секретов упрощено под автозагрузку файла, примеры cron больше
+  не требуют `set -a`.
+
 ## [0.99.100] — 2026-12-20
 
 ### Changed

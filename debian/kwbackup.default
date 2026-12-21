@@ -1,19 +1,16 @@
 # debian/kwbackup.default — conffile пакета, устанавливается как
 # /etc/default/kwbackup (dh_installinit), режим 0600: файл для секретов.
 #
+# kwBackup читает этот файл при запуске сам (--env-file указывает другой путь).
 # Формат: простые присваивания КЛЮЧ=значение, без export, без пробелов
-# вокруг "=". Такой файл понимают и systemd (EnvironmentFile=), и shell:
-#
-#   systemd:  EnvironmentFile=-/etc/default/kwbackup
-#   cron:     set -a; . /etc/default/kwbackup; set +a; kwbackup ...
-#   вручную:  set -a; . /etc/default/kwbackup; set +a
-#
-# Без `set -a` (или export) shell не передаст переменные дочернему процессу.
+# вокруг "=". Переменные, уже заданные в окружении процесса (systemd
+# EnvironmentFile=, cron, shell), имеют приоритет над этим файлом.
 #
 # Все поля закомментированы: раскомментируйте нужные и впишите значения.
-# Здесь только то, что можно передать через окружение: пароль БД и ключи
-# бакета для подстановки в конфиг (${S3_ACCESS_KEY}, ${S3_SECRET_KEY}).
-# Значения подставляются в конфиг через ${ИМЯ}:
+# Значения подставляются в конфиг через ${ИМЯ}; пароль БД — через
+# `password: ${MYSQL_PASSWORD}` (без него клиент берёт ~/.my.cnf / ~/.pgpass):
+#   database:
+#     password: ${MYSQL_PASSWORD}
 #   rclone:
 #     s3-custom-options:
 #       s3-access-key-id: ${S3_ACCESS_KEY}
@@ -23,6 +20,6 @@
 # на бакет, имя секции = имя upstream). Тогда здесь нужны только пароли
 # БД, а файл задачи не содержит секретов и годится для публичного репо.
 
-# MYSQL_PWD=...
+# MYSQL_PASSWORD=...
 # S3_ACCESS_KEY=...
 # S3_SECRET_KEY=...

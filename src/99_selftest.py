@@ -414,6 +414,37 @@ notify:
           "KEY" not in masked and "SECRET" not in masked and "***" in masked,
           masked)
 
+    # environment file loader: format, precedence, errors
+    with tempfile.TemporaryDirectory() as tmp:
+        env_path = Path(tmp) / "kwbackup.env"
+        env_path.write_text("# comment\nKW_LOAD_B='two words'\n"
+                            "export KW_LOAD_C=3\nKW_LOAD_A=from-file\n",
+                            encoding="utf-8")
+        os.environ["KW_LOAD_A"] = "from-env"
+        os.environ.pop("KW_LOAD_B", None)
+        os.environ.pop("KW_LOAD_C", None)
+        try:
+            load_env_file(env_path)
+            check("env file loads",
+                  os.environ.get("KW_LOAD_B") == "two words"
+                  and os.environ.get("KW_LOAD_C") == "3",
+                  (os.environ.get("KW_LOAD_B"), os.environ.get("KW_LOAD_C")))
+            check("env file keeps existing env",
+                  os.environ.get("KW_LOAD_A") == "from-env",
+                  os.environ.get("KW_LOAD_A"))
+        finally:
+            for name in ("KW_LOAD_A", "KW_LOAD_B", "KW_LOAD_C"):
+                os.environ.pop(name, None)
+        bad_env = Path(tmp) / "bad.env"
+        bad_env.write_text("not an assignment\n", encoding="utf-8")
+        try:
+            load_env_file(bad_env)
+            check("env file rejects bad line", False, "accepted")
+        except ConfigError:
+            pass
+        check("env file missing is fine",
+              load_env_file(Path(tmp) / "missing.env") == 0)
+
     # incremental: chain month and sqlite readonly dump
     check("chain month crossing",
           chain_month(dt.date(2026, 12, 10), 25) == "2026-11"

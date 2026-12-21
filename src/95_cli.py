@@ -10,6 +10,9 @@ def build_parser():
                "Subcommands: migrate OLD.conf [-o OUT.yaml]  (convert the legacy bash config)",
     )
     p.add_argument("-c", "--config", metavar="FILE", help="config file (YAML)")
+    p.add_argument("--env-file", metavar="FILE", default=None,
+                   help="environment file loaded at startup "
+                        "(default: /etc/default/kwbackup; empty string disables)")
     # Hidden: the system defaults always come from /etc/kwbackup/defaults.yaml.
     # The flag exists for tests and for running the examples in place.
     p.add_argument("--defaults", metavar="FILE", help=argparse.SUPPRESS)
@@ -78,6 +81,14 @@ def main(argv=None):
         say(file=sys.stderr)
         say(bad("ERROR: -c/--config is required", sys.stderr), file=sys.stderr)
         return EXIT_USAGE
+
+    env_file = args.env_file if args.env_file is not None else ENV_FILE_DEFAULT
+    if env_file:
+        try:
+            load_env_file(env_file)
+        except ConfigError as exc:
+            say(bad(f"{APP}: {exc}", sys.stderr), file=sys.stderr)
+            return EXIT_CONFIG
 
     # Disabled sections are parsed but not enforced. They are enforced by
     # --check and by runs that would actually execute them (--force, --restore).

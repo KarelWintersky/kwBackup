@@ -1,26 +1,22 @@
 # /etc/cron.d/kwbackup — режим 0644, владелец root, имя файла без точек.
-# Секреты не попадают в окружение cron автоматически, поэтому читаем их явно:
-#   set -a; . /etc/default/kwbackup; set +a; <команда>
-# Без set -a присваивания останутся переменными оболочки и не попадут в
-# процесс kwbackup (cron запускает строку через /bin/sh).
-#
-# Альтернатива — объявить переменные строками КЛЮЧ=значение выше заданий:
-# cron выставит их всем заданиям файла. Тогда этот файл должен быть 0600
-# (при 0644 ключи увидит любой пользователь), а значения без спецсимволов.
+# kwbackup читает /etc/default/kwbackup при старте сам, поэтому в строке
+# задания достаточно команды. Переменные, объявленные в самом crontab
+# (КЛЮЧ=значение выше заданий), имеют приоритет над файлом; тогда этот
+# файл должен быть 0600 (при 0644 ключи увидит любой пользователь).
 SHELL=/bin/sh
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 MAILTO=root
 
 # ежедневный бэкап
-30 3 * * *   root  set -a; . /etc/default/kwbackup; set +a; /usr/bin/kwbackup -c /etc/kwbackup/shop.yaml --database --storage --archive >> /var/log/kwbackup/cron.log 2>&1
+30 3 * * *   root  /usr/bin/kwbackup -c /etc/kwbackup/shop.yaml --database --storage --archive >> /var/log/kwbackup/cron.log 2>&1
 
 # 1-го числа, после ежедневного бэкапа: зеркало storage, убрать из облака
 # файлы, удалённые локально. -m/--mode действует на ВСЕ задачи запуска,
 # поэтому здесь только --storage (иначе -m sync затронет БД и архив).
-30 4 1 * *   root  set -a; . /etc/default/kwbackup; set +a; /usr/bin/kwbackup -c /etc/kwbackup/shop.yaml --storage -m sync >> /var/log/kwbackup/sync.log 2>&1
+30 4 1 * *   root  /usr/bin/kwbackup -c /etc/kwbackup/shop.yaml --storage -m sync >> /var/log/kwbackup/sync.log 2>&1
 
 # еженедельная проверка последней копии (exit 5 = проблема, cron пришлёт письмо)
-0  5 * * 0   root  set -a; . /etc/default/kwbackup; set +a; /usr/bin/kwbackup -c /etc/kwbackup/shop.yaml --verify >> /var/log/kwbackup/verify.log 2>&1
+0  5 * * 0   root  /usr/bin/kwbackup -c /etc/kwbackup/shop.yaml --verify >> /var/log/kwbackup/verify.log 2>&1
 
 # ежемесячный отчёт: что лежит в облаке и нет ли дыр
-5  6 1 * *   root  set -a; . /etc/default/kwbackup; set +a; /usr/bin/kwbackup -c /etc/kwbackup/shop.yaml --list >> /var/log/kwbackup/list.log 2>&1
+5  6 1 * *   root  /usr/bin/kwbackup -c /etc/kwbackup/shop.yaml --list >> /var/log/kwbackup/list.log 2>&1

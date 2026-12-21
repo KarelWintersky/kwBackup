@@ -77,11 +77,13 @@ rclone:
 #       s3-no-check-bucket: true
 
 database:
-  type: mariadb             # mysql | mariadb | postgres | sqlite
+  type: mysql               # mysql | mariadb | postgres | sqlite
   host: localhost
   # port: 3306              # по умолчанию порт клиента; 3306 неверен для postgres
-  user: backup
-  password_env: MYSQL_PWD
+  # user: backup            # --user для mysql, --username для postgres;
+  #                         # не задан — клиент берёт из ~/.my.cnf / ~/.pgpass
+  # password: ${MYSQL_PASSWORD}  # пароль из окружения или /etc/default/kwbackup;
+  #                              # не задан — ~/.my.cnf / ~/.pgpass
   compressor: zstd          # zstd | gzip | pigz | rar | none
   compressor_args: ["-3"]
   mode: copy                # в конфиге допустим только copy; -m sync — из CLI

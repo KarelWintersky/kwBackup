@@ -6,6 +6,45 @@ class ConfigError(Exception):
     pass
 
 
+ENV_FILE_DEFAULT = "/etc/default/kwbackup"
+
+
+def load_env_file(path):
+    """Load KEY=VALUE pairs from an environment file into os.environ.
+
+    Variables already present in the process environment win: the file only
+    fills missing names. Comments (#) and blank lines are ignored, optional
+    quotes and a leading "export " are accepted. Returns the number of names
+    added; raises ConfigError on an unreadable file or a bad line.
+    """
+    path = Path(path)
+    if not path.is_file():
+        return 0
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError as exc:
+        raise ConfigError(f"{path}: {exc.strerror or exc}") from None
+    added = 0
+    for number, raw in enumerate(lines, 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line[len("export "):].strip()
+        if "=" not in line:
+            raise ConfigError(f"{path}:{number}: expected KEY=VALUE")
+        key, _, value = line.partition("=")
+        key, value = key.strip(), value.strip()
+        if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", key):
+            raise ConfigError(f"{path}:{number}: bad variable name {key!r}")
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+            value = value[1:-1]
+        if key not in os.environ:
+            os.environ[key] = value
+            added += 1
+    return added
+
+
 # Validation schema: the allowed keys of every section. Anything else is a
 # warning with the list of valid keys - a typo stays visible, but an old file
 # with a leftover key still runs. Missing or invalid values remain fatal.
@@ -24,7 +63,7 @@ SECTIONS = {
     "rclone": {"binary", "args", "env", "s3-custom-options"},
     "upstream": {"type", "config", "args", "env", "s3-custom-options",
                  "bwlimit", "host", "ssh_options"},
-    "database": {"enabled", "type", "host", "port", "user", "password_env",
+    "database": {"enabled", "type", "host", "port", "user", "password",
                  "args", "compressor", "compressor_args", "targets", "mode",
                  "databases", "retention", "retention_mode", "catch_up",
                  "ignore_table", "before", "after", "restore",
@@ -150,7 +189,7 @@ class DatabaseCfg:
     host: str = _default("database", "host")
     port: int | None = None
     user: str | None = None
-    password_env: str | None = None
+    password: str | None = None
     args: list = field(default_factory=list)
     compressor: str = _default("database", "compressor")
     compressor_args: list = field(default_factory=list)
@@ -730,6 +769,13 @@ def load_config(path, env=None, defaults=None, strict=False):
 
     fatal, warnings = [], []
     _check_keys(data, "root", "config", warnings)
+    raw_db = raw.get("database")
+    if isinstance(raw_db, dict):
+        raw_password = raw_db.get("password")
+        if (isinstance(raw_password, str) and raw_password.strip()
+                and not re.search(r"\$\{[A-Za-z_][A-Za-z0-9_]*\}", raw_password)):
+            warnings.append("config.database.password: literal password in config "
+                            "is insecure; use ${ENV_VAR}")
     data = _expand_env(data, "config", fatal)
 
     project = _as_str(data.get("project"), "config.project", fatal,
@@ -865,7 +911,7 @@ def load_config(path, env=None, defaults=None, strict=False):
                      _default("database", "host")) or "localhost",
         port=_as_int(db.get("port"), "config.database.port", errors, minimum=1),
         user=_as_str(db.get("user"), "config.database.user", errors),
-        password_env=_as_str(db.get("password_env"), "config.database.password_env", errors),
+        password=_as_str(db.get("password"), "config.database.password", errors),
         args=_as_list(db.get("args"), "config.database.args", errors),
         compressor=compressor,
         compressor_args=_as_list(db.get("compressor_args"), "config.database.compressor_args", errors),

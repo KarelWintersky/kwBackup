@@ -160,10 +160,10 @@ runtime:
   temp_dir: /tmp/kwbackup
 
 database:
-  type: mariadb            # mysql | mariadb | postgres | sqlite
+  type: mysql              # mysql | mariadb | postgres | sqlite
   host: localhost
-  user: backup
-  password_env: MYSQL_PWD
+  # user: backup           # не задан — как в ~/.my.cnf / ~/.pgpass
+  # password: ${MYSQL_PASSWORD}  # из /etc/default/kwbackup; без строки — ~/.my.cnf
   retention:
     daily: {keep: 8}
     weekly: {keep: 6}
@@ -195,16 +195,20 @@ archive:
 
 ```ini
 # /etc/default/kwbackup
-MYSQL_PWD=...
+MYSQL_PASSWORD=...
 S3_ACCESS_KEY=...
 S3_SECRET_KEY=...
 ```
 
-В конфиге на них ссылаются как `${ИМЯ}` — подстановка работает в любом
-строковом значении. Переменные должны быть в окружении процесса: systemd
-делает это через `EnvironmentFile=`, cron и ручной запуск — через
-`set -a; . /etc/default/kwbackup; set +a`. `sudo` окружение не передаёт,
-поэтому `sudo -E` работает только с заранее экспортированными переменными.
+`kwbackup` читает этот файл при старте сам (другой путь — `--env-file FILE`,
+пустая строка отключает чтение) и добавляет отсутствующие переменные в
+окружение процесса; уже заданные переменные (systemd `EnvironmentFile=`, cron,
+shell) имеют приоритет. В конфиге на них ссылаются как `${ИМЯ}` — в любом
+строковом значении, в том числе `password: ${MYSQL_PASSWORD}`.
+
+Если переменная отсутствует и в окружении, и в файле, будет ошибка конфига
+с её именем. `sudo` окружение не передаёт, но `/etc/default/kwbackup` всё
+равно читается — файл доступен root по пути по умолчанию.
 
 Ключи S3-бакета можно вообще не упоминать в задачах: положите их прямо
 в `rclone.conf` (`access_key_id` / `secret_access_key`, один remote на
@@ -286,10 +290,13 @@ database:
 Раскладка зависит от числа баз: одна база пишется в `<target>/DAILY`,
 несколько — в `<target>/<db>/DAILY`, чтобы не смешивать файлы.
 
-* `password_env` — имя переменной с паролем (значение уходит в `MYSQL_PWD`
-  или `PGPASSWORD`). Без него клиент берёт `~/.my.cnf` или `~/.pgpass`.
-  Для `sqlite` `host` — путь к файлу базы: он должен существовать, дамп идёт
-  через `sqlite3 -readonly`, пропавшая база не создаётся пустой.
+* `password` — пароль или ссылка `${MYSQL_PASSWORD}` (переменная берётся из
+  окружения или `/etc/default/kwbackup`, значение уходит в `MYSQL_PWD` или
+  `PGPASSWORD`). Без ключа клиент берёт `~/.my.cnf` или `~/.pgpass`.
+  Литеральный пароль в YAML допустим, но `--check` предупреждает о
+  небезопасности. Для `sqlite` `host` — путь к файлу базы: он должен
+  существовать, дамп идёт через `sqlite3 -readonly`, пропавшая база не
+  создаётся пустой.
 * `args` **дополняют** дефолтные опции, а не заменяют их.
 * `ignore_table: [shop.sessions]` исключает таблицы из дампа.
 * `catch_up: true` создаёт пропущенную weekly/monthly копию при следующем
@@ -526,7 +533,7 @@ ANSI не попадает.
   учётные записи. Пользователи и гранты MySQL/MariaDB бэкапятся отдельно
   (`SHOW CREATE USER`, дамп таблиц `mysql.*`), роли и tablespaces PostgreSQL —
   через `pg_dumpall --globals-only`. Подключение при этом штатное: `~/.my.cnf`
-  для MySQL/MariaDB, `~/.pgpass` для PostgreSQL или `password_env`
+  для MySQL/MariaDB, `~/.pgpass` для PostgreSQL или `password: ${MYSQL_PASSWORD}`
   в секции `database`.
 * **Шифрования и подписей на клиенте нет.** В облако уходит обычный
   `.sql.zst` или `.tar.zst`; если нужно шифрование — включите серверное

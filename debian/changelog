@@ -1,3 +1,31 @@
+kwbackup (0.99.102) unstable; urgency=medium
+
+  * feat(config): auto-load /etc/default/kwbackup and replace password_env with password
+
+    kwbackup now reads /etc/default/kwbackup at startup (simple KEY=VALUE lines,
+    comments, optional quotes/export) and fills missing process variables; real
+    environment variables (systemd EnvironmentFile, cron, shell) keep priority.
+    --env-file changes the path, an empty string disables the autoload.
+
+    database.password replaces database.password_env: its value may be
+    ${MYSQL_PASSWORD}, expanded from the environment or the env file, or a
+    literal. The value goes into MYSQL_PWD/PGPASSWORD for the dumper and is never
+    printed; a literal password triggers a warning (visible in --check), without
+    echoing the secret. Without password the client falls back to ~/.my.cnf or
+    ~/.pgpass. Old password_env is an unknown-key warning.
+
+    debian/kwbackup.defaults.yaml no longer activates password_env: MYSQL_PWD and
+    user: backup (the trap that made preflight demand MYSQL_PWD while the host
+    used ~/.my.cnf); type aligns with the built-in mysql default. The env-file
+    template, README, configuration/usage/migration docs and examples are updated
+    to password: ${MYSQL_PASSWORD}; cron examples no longer need set -a.
+
+    tests: selftest covers the env-file parser and precedence; 6 new e2e cases for
+    autoload, precedence, missing variable, literal warning, removed key and the
+    no-password fallback (118/118 e2e).
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Mon, 21 Dec 2026 23:31:32 +0300
+
 kwbackup (0.99.101) stable; urgency=medium
 
   * Pre Release

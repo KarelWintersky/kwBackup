@@ -161,6 +161,7 @@ cat > "$FAKE_MYSQL_OUT"
 DUMPER = r'''#!/bin/sh
 echo "-- MySQL dump stub"
 echo "-- args: $*"
+echo "-- pwd: ${MYSQL_PWD:-}"
 echo "CREATE TABLE t (id INT);"
 '''
 
@@ -1827,6 +1828,103 @@ storage:
         env.cleanup()
 
 
+def _password_config(env, password_line):
+    return env.base_config(extra=f"""
+database:
+  enabled: true
+  type: mysql
+  compressor: none
+  {password_line}
+  targets: ["fake:/DB"]
+  databases: [db1]
+  retention: {{daily: {{keep: 1}}}}
+""")
+
+
+def _dump_text(env):
+    files = list((env.cloud / "DB" / "DAILY").glob("*.sql"))
+    assert files, env.cloud_tree()
+    return files[0].read_text(encoding="utf-8")
+
+
+def test_env_file_loads_password():
+    env = Env()
+    try:
+        envfile = env.dir / "envfile"
+        envfile.write_text("# secrets\nexport MYSQL_PASSWORD=secret-file\n",
+                           encoding="utf-8")
+        _password_config(env, "password: ${MYSQL_PASSWORD}")
+        res = env.run("-c", env.config, "--env-file", envfile, "-d", "--verbose")
+        assert "secret-file" not in res.stderr + res.stdout
+        assert "-- pwd: secret-file" in _dump_text(env), _dump_text(env)
+    finally:
+        env.cleanup()
+
+
+def test_environment_beats_env_file():
+    env = Env()
+    try:
+        envfile = env.dir / "envfile"
+        envfile.write_text("MYSQL_PASSWORD=from-file\n", encoding="utf-8")
+        _password_config(env, "password: ${MYSQL_PASSWORD}")
+        env.run("-c", env.config, "--env-file", envfile, "-d",
+                extra_env={"MYSQL_PASSWORD": "from-env"})
+        assert "-- pwd: from-env" in _dump_text(env), _dump_text(env)
+    finally:
+        env.cleanup()
+
+
+def test_missing_password_variable_is_config_error():
+    env = Env()
+    try:
+        _password_config(env, "password: ${NO_SUCH_PASSWORD_XYZ}")
+        res = env.run("-c", env.config, "--env-file", "", "--check", expect=2)
+        assert "environment variable NO_SUCH_PASSWORD_XYZ is not set" in res.stderr, res.stderr
+    finally:
+        env.cleanup()
+
+
+def test_literal_password_warns_and_works():
+    env = Env()
+    try:
+        _password_config(env, "password: topsecret123")
+        res = env.run("-c", env.config, "--env-file", "", "--check")
+        assert "literal password in config is insecure" in res.stdout, res.stdout
+        assert "topsecret123" not in res.stdout + res.stderr
+        env.run("-c", env.config, "--env-file", "", "-d")
+        assert "-- pwd: topsecret123" in _dump_text(env), _dump_text(env)
+    finally:
+        env.cleanup()
+
+
+def test_password_env_is_unknown_key():
+    env = Env()
+    try:
+        env.base_config(extra="""
+database:
+  enabled: true
+  targets: ["fake:/DB"]
+  databases: [db1]
+  password_env: MYSQL_PWD
+  retention: {daily: {keep: 1}}
+""")
+        res = env.run("-c", env.config, "--env-file", "", "--check")
+        assert "config.database.password_env: unknown key, ignored" in res.stdout, res.stdout
+    finally:
+        env.cleanup()
+
+
+def test_no_password_falls_back_to_client_config():
+    env = Env()
+    try:
+        _password_config(env, "")
+        env.run("-c", env.config, "--env-file", "", "-d",
+                extra_env={"MYSQL_PWD": ""})
+        assert "-- pwd: \n" in _dump_text(env), _dump_text(env)
+    finally:
+        env.cleanup()
+
+
 def test_unknown_key_is_a_warning():
     """A leftover key must not stop a backup; it is reported and ignored."""
     env = Env()
@@ -3318,6 +3416,12 @@ TESTS = [test_database_retention, test_database_disabled, test_storage_sync, tes
          test_archive_compressor_validated,
          test_failing_section_does_not_stop_the_next,
          test_list_handles_transport_error,
+         test_env_file_loads_password,
+         test_environment_beats_env_file,
+         test_missing_password_variable_is_config_error,
+         test_literal_password_warns_and_works,
+         test_password_env_is_unknown_key,
+         test_no_password_falls_back_to_client_config,
          test_s3_custom_options]
 
 

@@ -74,10 +74,10 @@ def action_database(cfg, args):
             with task_lock(f"{cfg.project}.db.{dbname}", cfg.path):
                 LOG.info("[%s] dumping %s (%s)", dbname, dbname, db.type)
                 env = dict(os.environ)
-                if db.password_env:
-                    env["MYSQL_PWD"] = os.environ.get(db.password_env, "")
+                if db.password is not None:
+                    env["MYSQL_PWD"] = db.password
                     if db.type in ("postgres", "pgsql"):
-                        env["PGPASSWORD"] = os.environ.get(db.password_env, "")
+                        env["PGPASSWORD"] = db.password
                 stages = [dump_command(cfg, dbname)]
                 comp, writes_file = compress_stage(db.compressor, db.compressor_args,
                                                    str(out_path), out_name)
