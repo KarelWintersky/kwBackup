@@ -397,6 +397,7 @@ def action_verify(cfg, args):
                 continue
             sizes = store.list()
             problems, volumes = [], set()
+            bad_volumes, hash_entries = set(), {}
             for name, manifest in selected:
                 volume_list = manifest.get("volumes", [])
                 by_name = {volume["name"]: volume for volume in volume_list}
@@ -404,8 +405,10 @@ def action_verify(cfg, args):
                     volumes.add(volume["name"])
                     if volume["name"] not in sizes:
                         problems.append(f"{name}: missing volume {volume['name']}")
+                        bad_volumes.add(volume["name"])
                     elif sizes[volume["name"]] != volume.get("size"):
                         problems.append(f"{name}: size mismatch {volume['name']}")
+                        bad_volumes.add(volume["name"])
                     if volume.get("manifest") not in sizes:
                         problems.append(f"{name}: missing manifest "
                                         f"{volume.get('manifest')}")
@@ -421,6 +424,28 @@ def action_verify(cfg, args):
                         continue
                     if entry.get("offset", 0) + entry.get("size", 0) > volume.get("size", 0):
                         problems.append(f"{name}: offset out of range for {entry.get('path')}")
+                        continue
+                    if entry.get("sha256"):
+                        hash_entries.setdefault(volume_name, []).append(entry)
+            for volume_name, entries_for_hash in hash_entries.items():
+                if volume_name in bad_volumes or volume_name not in sizes:
+                    continue
+                local = cfg.temp_dir / f".verify-{volume_name}"
+                try:
+                    store.get(volume_name, local, quiet=True)
+                    try:
+                        mismatches = _vault_hash_mismatches(local, entries_for_hash)
+                    except OSError as exc:
+                        problems.append(f"{volume_name}: cannot read volume: "
+                                        f"{exc.strerror or exc}")
+                        continue
+                except (ActionFailed, CommandError, OSError) as exc:
+                    problems.append(f"{volume_name}: cannot download volume: {exc}")
+                    continue
+                finally:
+                    local.unlink(missing_ok=True)
+                for path in mismatches:
+                    problems.append(f"{volume_name}: sha256 mismatch for {path}")
             if problems:
                 for problem in problems[:20]:
                     say(f"  ✗ {problem}")
@@ -428,7 +453,12 @@ def action_verify(cfg, args):
                     say(f"  ✗ ... and {len(problems) - 20} more")
                 rc = EXIT_VERIFY
             else:
-                say(f"  ✓ {target}: {len(selected)} layer(s), {len(volumes)} volume(s)")
+                extra = ""
+                if hash_entries:
+                    extra = (f", {sum(len(v) for v in hash_entries.values())} "
+                             f"checksum(s) ok")
+                say(f"  ✓ {target}: {len(selected)} layer(s), "
+                    f"{len(volumes)} volume(s){extra}")
             checked += len(selected)
 
     if not checked:

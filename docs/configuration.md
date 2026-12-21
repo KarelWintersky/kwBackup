@@ -158,7 +158,7 @@ BUILTIN_DEFAULTS              встроенные (src/05_builtin_defaults.py)
 | `root` | str | обяз. при `enabled` | каталог-источник |
 | `state_dir` | str | `/var/lib/kwbackup/<project>/vault` | sqlite-индекс и служебное |
 | `volume_size` | size | `2G` | ориентир тома; файлы не режутся |
-| `checksum` | enum | `none` | `none` \| `sha256` (хешировать при заливке) |
+| `checksum` | enum | `none` | `none` \| `sha256` (хеш байтов тома пишется в манифест и сверяется `--verify` и `--restore`) |
 | `exclude` | list | `[]` | `fnmatch`-шаблоны: путь, basename или родитель |
 | `journal` | map | нет | нет/`scan` — полный скан каждый запуск |
 | `journal.type` | enum | `txt` | `txt` \| `scan` |

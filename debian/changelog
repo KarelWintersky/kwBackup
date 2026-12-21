@@ -1,3 +1,25 @@
+kwbackup (0.99.103) unstable; urgency=medium
+
+  * feat(vault): verify and check sha256 of volume contents
+
+    With checksum: sha256, --verify now downloads each volume referenced by the
+    selected layers and compares the sha256 of every packed file range with the
+    value in its manifest; a mismatch sets exit code 5 (the ok line shows
+    "N checksum(s) ok"). Without checksums the cheap metadata check is unchanged.
+
+    vault restore checks the same hashes before extracting a volume and aborts
+    with exit 1 on mismatch, so a corrupted file is never written to --to.
+
+    Backup hashes are now computed from the bytes actually stored in the TAR
+    (offset/size from the volume index) instead of re-reading the source file
+    after packing, which could change in between.
+
+    tests: e2e corrupts one byte inside a volume and expects verify=5,
+    restore=1 and no extracted file; docs updated (README "Что не входит",
+    usage, configuration). 119/119 e2e, selftest ok.
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Mon, 21 Dec 2026 23:47:29 +0300
+
 kwbackup (0.99.102) unstable; urgency=medium
 
   * feat(config): auto-load /etc/default/kwbackup and replace password_env with password

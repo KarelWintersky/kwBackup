@@ -1925,6 +1925,37 @@ def test_no_password_falls_back_to_client_config():
         env.cleanup()
 
 
+def test_vault_checksum_verify_and_restore():
+    env = Env()
+    try:
+        root, _ = _vault_setup(env, checksum="sha256")
+        env.run("-c", env.config, "--vault", "--full")
+        base = env.cloud / "V"
+        entries, _deleted = _vault_layer_files(base, _vault_layer_paths(base)[-1])
+        assert entries and entries[0][1].get("sha256"), entries
+        res = env.run("-c", env.config, "--verify")
+        assert "checksum(s) ok" in res.stdout, res.stdout
+        out = env.dir / "restore-ok"
+        env.run("-c", env.config, "--restore", "--vault", "--to", out)
+        assert (out / "a.txt").read_text() == "a"
+
+        volume_name, entry = entries[0]
+        volume = base / volume_name
+        with open(volume, "r+b") as fh:
+            fh.seek(entry["offset"])
+            byte = fh.read(1)
+            fh.seek(entry["offset"])
+            fh.write(bytes([byte[0] ^ 0xff]))
+        res = env.run("-c", env.config, "--verify", expect=5)
+        assert "sha256 mismatch" in res.stdout, res.stdout
+        bad = env.dir / "restore-bad"
+        res = env.run("-c", env.config, "--restore", "--vault", "--to", bad, expect=1)
+        assert "sha256 mismatch" in res.stderr, res.stderr
+        assert not (bad / "a.txt").exists(), "corrupted file must not be extracted"
+    finally:
+        env.cleanup()
+
+
 def test_unknown_key_is_a_warning():
     """A leftover key must not stop a backup; it is reported and ignored."""
     env = Env()
@@ -2586,7 +2617,7 @@ database:
         env.cleanup()
 
 
-def _vault_setup(env, journal="scan", exclude=None):
+def _vault_setup(env, journal="scan", exclude=None, checksum=None):
     root = env.dir / "vroot"
     root.mkdir(exist_ok=True)
     if not (root / "a.txt").exists():
@@ -2601,6 +2632,8 @@ vault:
   volume_size: 1M
   targets: ["fake:/V"]
 """
+    if checksum:
+        extra += f"  checksum: {checksum}\n"
     if exclude:
         extra += f"  exclude: {json.dumps(list(exclude))}\n"
     if journal == "txt":
@@ -3422,6 +3455,7 @@ TESTS = [test_database_retention, test_database_disabled, test_storage_sync, tes
          test_literal_password_warns_and_works,
          test_password_env_is_unknown_key,
          test_no_password_falls_back_to_client_config,
+         test_vault_checksum_verify_and_restore,
          test_s3_custom_options]
 
 

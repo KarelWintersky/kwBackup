@@ -275,6 +275,35 @@ def _vault_sha256(path, block=1024 * 1024):
     return digest.hexdigest()
 
 
+def _vault_range_sha256(handle, offset, size, block=1024 * 1024):
+    """sha256 of `size` bytes at `offset`; returns (hexdigest, missing_bytes)."""
+    handle.seek(offset)
+    digest = hashlib.sha256()
+    remaining = size
+    while remaining > 0:
+        chunk = handle.read(min(block, remaining))
+        if not chunk:
+            break
+        digest.update(chunk)
+        remaining -= len(chunk)
+    return digest.hexdigest(), remaining
+
+
+def _vault_hash_mismatches(volume_path, entries):
+    """Paths whose stored sha256 does not match the bytes in the volume."""
+    mismatches = []
+    with open(volume_path, "rb") as handle:
+        for entry in entries:
+            expected = entry.get("sha256")
+            if not expected:
+                continue
+            actual, missing = _vault_range_sha256(
+                handle, entry.get("offset", 0), entry.get("size", 0))
+            if missing or actual != expected:
+                mismatches.append(entry.get("path"))
+    return mismatches
+
+
 def _vault_json(data, pretty=False):
     if pretty:
         return json.dumps(data, ensure_ascii=False, indent=2) + "\n"
@@ -324,24 +353,36 @@ def vault_build_layer(cfg, changes, deleted, source_date, base=False,
                     raise
             locations = _vault_volume_index(volume)
             files = []
-            for path in paths:
-                if path not in locations:
-                    LOG.warning("vault: %s was not packed (vanished?)", path)
-                    continue
-                offset, size = locations[path]
-                entry = {
-                    "status": "MODIFIED" if path in modified else "ADDED",
-                    "path": path,
-                    "size": size,
-                    "mtime_ns": changes[path].st_mtime_ns,
-                    "mode": changes[path].st_mode,
-                    "uid": changes[path].st_uid,
-                    "gid": changes[path].st_gid,
-                    "offset": offset,
-                }
-                if vault.checksum == "sha256":
-                    entry["sha256"] = _vault_sha256(Path(vault.root) / path)
-                files.append(entry)
+            hash_handle = (open(volume, "rb")
+                           if vault.checksum == "sha256" else None)
+            try:
+                for path in paths:
+                    if path not in locations:
+                        LOG.warning("vault: %s was not packed (vanished?)", path)
+                        continue
+                    offset, size = locations[path]
+                    entry = {
+                        "status": "MODIFIED" if path in modified else "ADDED",
+                        "path": path,
+                        "size": size,
+                        "mtime_ns": changes[path].st_mtime_ns,
+                        "mode": changes[path].st_mode,
+                        "uid": changes[path].st_uid,
+                        "gid": changes[path].st_gid,
+                        "offset": offset,
+                    }
+                    if hash_handle is not None:
+                        # hash the bytes actually stored in the TAR, not the
+                        # source file again (it may change after packing)
+                        digest, missing = _vault_range_sha256(hash_handle, offset, size)
+                        if missing:
+                            raise ActionFailed(
+                                f"vault: volume {tar_name} is truncated at {path}")
+                        entry["sha256"] = digest
+                    files.append(entry)
+            finally:
+                if hash_handle is not None:
+                    hash_handle.close()
             manifest_path = workdir / manifest_name
             manifest_path.write_text(_vault_json({"files": files}, pretty),
                                      encoding="utf-8")
@@ -903,6 +944,17 @@ def vault_restore(cfg, args):
                      hl(fmt_bytes(volume_sizes.get(volume, 0))))
             local = workdir / volume
             store.get(volume, local)
+            if any(entry.get("sha256") for entry in entries):
+                try:
+                    mismatches = _vault_hash_mismatches(local, entries)
+                except OSError as exc:
+                    raise ActionFailed(
+                        f"vault restore: cannot read volume {volume}: "
+                        f"{exc.strerror or exc}") from None
+                if mismatches:
+                    raise ActionFailed(
+                        "vault restore: sha256 mismatch in " + volume + ": "
+                        + ", ".join(mismatches[:5]))
             members = [entry["path"] for entry in entries]
             list_file = workdir / (volume + ".list")
             list_file.write_bytes(
