@@ -3,6 +3,34 @@
 Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 версии — [Semantic Versioning](https://semver.org/lang/ru/).
 
+## [0.100.0] — 2026-12-22
+
+Первый стабильный релиз.
+
+### Changed
+
+- Закрыты блокеры аудита готовности к 1.0.0: сценарии потери данных
+  (инкременты, SQLite, vault, restore, storage, `owned()`), ложные «зелёные»
+  проверки, порядок блокировок и хуков, упаковка и документация.
+- Vault: `checksum: sha256` сверяется в `--verify` и `--restore` (хеши
+  считаются по байтам TAR); `--verify --all` проверяет все слои инкрементов,
+  включая средние.
+- `kwbackup` сам читает `/etc/default/kwbackup` при старте (окружение имеет
+  приоритет); `database.password` поддерживает `${ENV}`, литеральный пароль
+  допустим с предупреждением в `--check`. `database.password_env` удалён.
+- `debian/kwbackup.defaults.yaml` больше не включает `password_env: MYSQL_PWD`
+  и `user: backup`; `type` соответствует встроенному `mysql`.
+
+### Notes
+
+- Ограничения: `incremental` и `vault` поддерживают только один `target`;
+  `vault --verify` без `checksum: sha256` проверяет только манифесты и
+  размеры; клиентского шифрования и подписей нет; ключи S3 попадают в
+  ERROR/`--debug` логи.
+- Миграция с 0.99.x: заменить `password_env: MYSQL_PWD` на
+  `password: ${MYSQL_PASSWORD}` или убрать ключ (тогда `~/.my.cnf`/`~/.pgpass`);
+  после обновления `.deb` проверить `/etc/kwbackup/defaults.yaml`.
+
 ## [0.99.104] — 2026-12-21
 
 ### Fixed

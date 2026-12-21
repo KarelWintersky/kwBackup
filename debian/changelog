@@ -1,3 +1,26 @@
+kwbackup (0.100.0) stable; urgency=medium
+
+  * release: 0.100.0 (stable)
+
+    First stable release. Closes the 1.0.0 audit blockers: the data-loss scenarios
+    (snapshot rollback, incremental restore selection, SQLite readonly dumps,
+    vault scan errors, storage dest conflicts, restore isolation, prefix
+    ownership), misleading green checks, hook/lock ordering and packaging.
+
+    Since 0.99.104: vault sha256 is verified on --verify and before extraction
+    on --restore; hashes are computed from the packed TAR bytes; --verify --all
+    checks every increment of a chain; kwbackup loads /etc/default/kwbackup by
+    itself; database.password (${ENV}) replaces database.password_env and the
+    packaged defaults no longer force MYSQL_PWD or user: backup.
+
+    Known limits stay documented: single target for incremental/vault, metadata-
+    only vault verification without checksum: sha256, no client-side encryption
+    or signing, S3 keys visible in ERROR/debug logs.
+
+    tests: selftest ok, 120/120 e2e; make check-version ok.
+
+ -- Karel Wintersky <karel.wintersky@gmail.com>  Tue, 22 Dec 2026 00:04:34 +0300
+
 kwbackup (0.99.104) unstable; urgency=medium
 
   * fix(verify): --verify --all checks every increment in the chain
